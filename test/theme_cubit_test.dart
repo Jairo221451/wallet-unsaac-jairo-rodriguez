@@ -2,7 +2,20 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
+import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
+
+class MockThemePreferences implements ThemePreferences {
+  ThemeMode? savedMode;
+
+  @override
+  Future<ThemeMode> getThemeMode() async => savedMode ?? ThemeMode.system;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async {
+    savedMode = mode;
+  }
+}
 
 void main() {
   group('ThemeCubit', () {
@@ -18,17 +31,31 @@ void main() {
     });
 
     blocTest<ThemeCubit, ThemeState>(
-      'toggle alterna de oscuro a claro y viceversa',
-      build: ThemeCubit.new,
+      'cycleMode recorre exactamente: claro -> oscuro -> sistema -> claro',
+      build: () => ThemeCubit(initialMode: ThemeMode.light),
       act: (cubit) {
-        cubit.toggle();
-        cubit.toggle();
+        cubit.cycleMode(); // light -> dark
+        cubit.cycleMode(); // dark -> system
+        cubit.cycleMode(); // system -> light
       },
       expect: () => const [
         ThemeState(mode: ThemeMode.dark),
+        ThemeState(mode: ThemeMode.system),
         ThemeState(mode: ThemeMode.light),
       ],
     );
+
+    test('guarda de inmediato en ThemePreferences al cambiar de modo', () async {
+      final mockPrefs = MockThemePreferences();
+      final cubit = ThemeCubit(
+        initialMode: ThemeMode.system,
+        preferences: mockPrefs,
+      );
+
+      cubit.setMode(ThemeMode.dark);
+
+      expect(mockPrefs.savedMode, ThemeMode.dark);
+    });
 
     blocTest<ThemeCubit, ThemeState>(
       'setMode emite el modo solicitado',
