@@ -1,23 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 
-/// `Cubit` que gobierna el tema claro/oscuro.
-///
-/// Un Cubit es un BLoC sin eventos explícitos: la interfaz invoca métodos y el
-/// Cubit emite estados. Es la opción recomendada cuando la lógica es simple y
-/// no requiere trazabilidad de eventos.
+/// Gestor del modo de tema (claro/oscuro/sistema) con persistencia.
 class ThemeCubit extends Cubit<ThemeState> {
-  ThemeCubit({ThemeMode initialMode = ThemeMode.system})
-    : super(ThemeState(mode: initialMode));
+  ThemeCubit({ThemePreferences? preferences, ThemeMode? initialMode})
+      : _preferences = preferences,
+        super(ThemeState(mode: initialMode ?? ThemeMode.system));
 
-  /// Alterna entre claro y oscuro. Si el estado actual es `system`, el primer
-  /// toque lleva a oscuro para que el cambio sea perceptible.
-  void toggle() {
-    emit(state.copyWith(mode: state.isDark ? ThemeMode.light : ThemeMode.dark));
+  final ThemePreferences? _preferences;
+
+  void toggleTheme() {
+    final nextMode = state.isDark ? ThemeMode.light : ThemeMode.dark;
+    emit(state.copyWith(mode: nextMode));
+    _preferences?.saveThemeMode(nextMode);
   }
 
-  void setMode(ThemeMode mode) => emit(state.copyWith(mode: mode));
+  void setMode(ThemeMode mode) {
+    emit(state.copyWith(mode: mode));
+    _preferences?.saveThemeMode(mode);
+  }
 
-  void useSystemMode() => setMode(ThemeMode.system);
+  Future<void> cycleMode() async {
+    final nextMode = switch (state.mode) {
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => ThemeMode.system,
+      ThemeMode.system => ThemeMode.light,
+    };
+    emit(state.copyWith(mode: nextMode));
+    await _preferences?.saveThemeMode(nextMode);
+  }
 }
