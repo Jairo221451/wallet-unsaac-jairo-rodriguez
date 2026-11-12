@@ -3,10 +3,20 @@ import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 
 /// Tarjeta principal con el saldo y los totales del mes.
+///
+/// Soporta modo de privacidad para ocultar importes cuando el usuario está en
+/// entornos públicos.
 class BalanceCard extends StatelessWidget {
-  const BalanceCard({super.key, required this.summary});
+  const BalanceCard({
+    super.key,
+    required this.summary,
+    this.hideBalance = false,
+    this.onTogglePrivacy,
+  });
 
   final WalletSummary summary;
+  final bool hideBalance;
+  final VoidCallback? onTogglePrivacy;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +60,21 @@ class BalanceCard extends StatelessWidget {
                   letterSpacing: 0.2,
                 ),
               ),
+              const Spacer(),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                tooltip: hideBalance ? 'Mostrar saldo' : 'Ocultar saldo',
+                icon: Icon(
+                  hideBalance
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                  color: onPrimaryMuted,
+                ),
+                onPressed: onTogglePrivacy,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -57,7 +82,7 @@ class BalanceCard extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              MoneyFormat.soles(summary.balance),
+              hideBalance ? 'S/ ••••••' : MoneyFormat.soles(summary.balance),
               style: TextStyle(
                 color: scheme.onPrimary,
                 fontSize: 36,
@@ -75,7 +100,7 @@ class BalanceCard extends StatelessWidget {
                 child: _BalanceMetric(
                   icon: Icons.south_west_rounded,
                   label: 'Ingresos',
-                  value: MoneyFormat.soles(summary.income),
+                  value: hideBalance ? 'S/ •••' : MoneyFormat.soles(summary.income),
                   color: scheme.onPrimary,
                   mutedColor: onPrimaryMuted,
                 ),
@@ -90,7 +115,7 @@ class BalanceCard extends StatelessWidget {
                 child: _BalanceMetric(
                   icon: Icons.north_east_rounded,
                   label: 'Egresos',
-                  value: MoneyFormat.soles(summary.expenses),
+                  value: hideBalance ? 'S/ •••' : MoneyFormat.soles(summary.expenses),
                   color: scheme.onPrimary,
                   mutedColor: onPrimaryMuted,
                 ),
