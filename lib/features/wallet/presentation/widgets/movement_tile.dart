@@ -3,10 +3,17 @@ import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 
 /// Fila de un movimiento financiero.
+///
+/// Soporta modo de privacidad para enmascarar el importe individual.
 class MovementTile extends StatelessWidget {
-  const MovementTile({super.key, required this.movement});
+  const MovementTile({
+    super.key,
+    required this.movement,
+    this.hideAmount = false,
+  });
 
   final Movement movement;
+  final bool hideAmount;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -44,7 +51,9 @@ class MovementTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         trailing: Text(
-          '${movement.isIncome ? '+' : '-'} ${MoneyFormat.soles(movement.amount)}',
+          hideAmount
+              ? '${movement.isIncome ? '+' : '-'} S/ •••'
+              : '${movement.isIncome ? '+' : '-'} ${MoneyFormat.soles(movement.amount)}',
           style: TextStyle(color: accent, fontWeight: FontWeight.w600),
         ),
       ),
