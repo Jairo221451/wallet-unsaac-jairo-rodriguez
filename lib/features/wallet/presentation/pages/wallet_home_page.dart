@@ -80,27 +80,85 @@ class WalletHomePage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (state is BalanceFailure) {
-            return Center(child: Text(state.message));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 64,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No se pudo cargar el saldo',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      state.message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Reintentar'),
+                      onPressed: () => context.read<BalanceCubit>().loadBalance(),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           if (state is BalanceSuccess) {
             final summary = state.summary;
-            return BlocBuilder<PrivacyCubit, PrivacyState>(
-              builder: (context, privacyState) {
-                return ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  children: [
-                    BalanceCard(
-                      summary: summary,
-                      hideBalance: privacyState.hideBalance,
-                      onTogglePrivacy: () => context.read<PrivacyCubit>().togglePrivacy(),
-                      onSend: () => _showComingSoon(context, 'Transferencias'),
-                      onReceive: () => _showComingSoon(context, 'Cobros'),
-                    ),
-                    const SizedBox(height: 16),
-                    FirebaseStatusCard(status: firebaseStatus),
-                  ],
-                );
-              },
+            return RefreshIndicator(
+              onRefresh: () => context.read<BalanceCubit>().loadBalance(),
+              child: BlocBuilder<PrivacyCubit, PrivacyState>(
+                builder: (context, privacyState) {
+                  return CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            BalanceCard(
+                              summary: summary,
+                              hideBalance: privacyState.hideBalance,
+                              onTogglePrivacy: () => context.read<PrivacyCubit>().togglePrivacy(),
+                              onSend: () => _showComingSoon(context, 'Transferencias'),
+                              onReceive: () => _showComingSoon(context, 'Cobros'),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Movimientos recientes',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            for (final movement in summary.movements) ...[
+                              MovementTile(
+                                movement: movement,
+                                hideAmount: privacyState.hideBalance,
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            const SizedBox(height: 12),
+                            FirebaseStatusCard(status: firebaseStatus),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             );
           }
           return const SizedBox.shrink();
