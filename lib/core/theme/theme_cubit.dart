@@ -1,34 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 
-/// Gestor del modo de tema (claro/oscuro/sistema) con persistencia.
+/// `Cubit` que gobierna el tema claro/oscuro, su color semilla y su persistencia.
 class ThemeCubit extends Cubit<ThemeState> {
-  ThemeCubit({ThemePreferences? preferences, ThemeMode? initialMode})
-      : _preferences = preferences,
-        super(ThemeState(mode: initialMode ?? ThemeMode.system));
+  ThemeCubit({
+    ThemeMode initialMode = ThemeMode.system,
+    Color initialSeedColor = AppTheme.seed,
+    this.preferences,
+  }) : super(ThemeState(mode: initialMode, seedColor: initialSeedColor));
 
-  final ThemePreferences? _preferences;
+  final ThemePreferences? preferences;
 
-  void toggleTheme() {
-    final nextMode = state.isDark ? ThemeMode.light : ThemeMode.dark;
-    emit(state.copyWith(mode: nextMode));
-    _preferences?.saveThemeMode(nextMode);
+  /// Alterna entre claro y oscuro (compatibilidad inicial).
+  void toggle() {
+    final next = state.isDark ? ThemeMode.light : ThemeMode.dark;
+    setMode(next);
   }
 
-  void setMode(ThemeMode mode) {
-    emit(state.copyWith(mode: mode));
-    _preferences?.saveThemeMode(mode);
-  }
-
-  Future<void> cycleMode() async {
-    final nextMode = switch (state.mode) {
+  /// Recorre en orden cíclico estricto: claro → oscuro → sistema → claro.
+  void cycleMode() {
+    final next = switch (state.mode) {
       ThemeMode.light => ThemeMode.dark,
       ThemeMode.dark => ThemeMode.system,
       ThemeMode.system => ThemeMode.light,
     };
-    emit(state.copyWith(mode: nextMode));
-    await _preferences?.saveThemeMode(nextMode);
+    setMode(next);
   }
+
+  /// Establece un modo y lo persiste de inmediato.
+  void setMode(ThemeMode mode) {
+    emit(state.copyWith(mode: mode));
+    preferences?.saveThemeMode(mode);
+  }
+
+  /// Cambia dinámicamente el color semilla de Material 3.
+  void setSeedColor(Color color) {
+    emit(state.copyWith(seedColor: color));
+  }
+
+  void useSystemMode() => setMode(ThemeMode.system);
 }
