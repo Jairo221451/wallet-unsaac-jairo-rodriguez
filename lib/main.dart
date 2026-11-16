@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_bootstrap.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
-
+  
 /// Punto de entrada de Wallet UNSAAC.
 ///
 /// Orden obligatorio:
