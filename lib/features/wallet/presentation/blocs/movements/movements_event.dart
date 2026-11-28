@@ -59,3 +59,23 @@ final class MovementsFilterChanged extends MovementsEvent {
   @override
   List<Object?> get props => [filter];
 }
+
+/// Reto 2 (Sesión 06): Filtro de búsqueda textual por título o categoría.
+final class MovementsSearchChanged extends MovementsEvent {
+  const MovementsSearchChanged(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+/// Reto 3 (Sesión 06): Restaurar un movimiento previamente eliminado.
+final class MovementRestored extends MovementsEvent {
+  const MovementRestored(this.movement);
+
+  final Movement movement;
+
+  @override
+  List<Object?> get props => [movement];
+}

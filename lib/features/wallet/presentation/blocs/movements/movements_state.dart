@@ -29,6 +29,7 @@ final class MovementsReady extends MovementsState {
     required this.summary,
     this.isSaving = false,
     this.filter = MovementFilter.all,
+    this.searchQuery = '',
   });
 
   final WalletSummary summary;
@@ -39,29 +40,45 @@ final class MovementsReady extends MovementsState {
   /// Reto 4: Filtro de movimientos seleccionado por el usuario.
   final MovementFilter filter;
 
-  /// Reto 4: Retorna únicamente los movimientos que coinciden con el filtro activo.
-  List<Movement> get visibleMovements => switch (filter) {
-        MovementFilter.all => summary.movements,
-        MovementFilter.income =>
-          summary.movements.where((m) => m.isIncome).toList(),
-        MovementFilter.expense =>
-          summary.movements.where((m) => !m.isIncome).toList(),
-      };
+  /// Reto 2 (Sesión 06): Filtro textual por concepto o categoría.
+  final String searchQuery;
+
+  /// Retorna únicamente los movimientos que coinciden con el filtro activo y búsqueda.
+  List<Movement> get visibleMovements {
+    var list = switch (filter) {
+      MovementFilter.all => summary.movements,
+      MovementFilter.income =>
+        summary.movements.where((m) => m.isIncome).toList(),
+      MovementFilter.expense =>
+        summary.movements.where((m) => !m.isIncome).toList(),
+    };
+
+    if (searchQuery.trim().isNotEmpty) {
+      final q = searchQuery.trim().toLowerCase();
+      list = list.where((m) =>
+          m.title.toLowerCase().contains(q) ||
+          m.category.toLowerCase().contains(q)).toList();
+    }
+
+    return list;
+  }
 
   MovementsReady copyWith({
     WalletSummary? summary,
     bool? isSaving,
     MovementFilter? filter,
+    String? searchQuery,
   }) {
     return MovementsReady(
       summary: summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
       filter: filter ?? this.filter,
+      searchQuery: searchQuery ?? this.searchQuery,
     );
   }
 
   @override
-  List<Object?> get props => [summary, isSaving, filter];
+  List<Object?> get props => [summary, isSaving, filter, searchQuery];
 }
 
 /// Estado de fallo en operaciones del BLoC.

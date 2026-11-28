@@ -1,9 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
-/// Controlador BLoC encargado del ciclo de vida y gestión de estado de movimientos.
+/// Controlador BLoC encargado del ciclo de vida y gestión reactiva de movimientos (Sesión 06).
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   MovementsBloc({required this.repository})
       : super(const MovementsInitial()) {
@@ -13,6 +14,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementsCleared>(_onCleared);
     on<MovementUpdated>(_onUpdated);
     on<MovementsFilterChanged>(_onFilterChanged);
+    on<MovementsSearchChanged>(_onSearchChanged);
+    on<MovementRestored>(_onRestored);
   }
 
   final WalletRepository repository;
@@ -38,6 +41,16 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     return MovementFilter.all;
   }
 
+  String _currentSearch() {
+    final current = state;
+    if (current is MovementsReady) {
+      return current.searchQuery;
+    } else if (current is MovementsFailure && current.lastReadyState != null) {
+      return current.lastReadyState!.searchQuery;
+    }
+    return '';
+  }
+
   MovementsReady? _lastReady() {
     final current = state;
     if (current is MovementsReady) {
@@ -54,13 +67,24 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   ) async {
     emit(const MovementsLoading());
     try {
-      final summary = await repository.loadSummary();
-      if (!emit.isDone) {
-        emit(MovementsReady(summary: summary));
-      }
+      await emit.forEach<WalletSummary>(
+        repository.watchSummary(),
+        onData: (summary) => MovementsReady(
+          summary: summary,
+          filter: _currentFilter(),
+          searchQuery: _currentSearch(),
+        ),
+        onError: (error, stackTrace) => MovementsFailure(
+          message: loadErrorMessage,
+          lastReadyState: _lastReady(),
+        ),
+      );
     } catch (_) {
       if (!emit.isDone) {
-        emit(const MovementsFailure(message: loadErrorMessage));
+        emit(MovementsFailure(
+          message: loadErrorMessage,
+          lastReadyState: _lastReady(),
+        ));
       }
     }
   }
@@ -69,29 +93,24 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementAdded event,
     Emitter<MovementsState> emit,
   ) async {
-    final previousReady = _lastReady();
-    final filter = _currentFilter();
-
-    // Reto 2: Guardado visible sin ocultar la lista existente
-    if (previousReady != null) {
-      emit(previousReady.copyWith(isSaving: true));
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(isSaving: true));
     }
-
     try {
       final summary = await repository.addMovement(event.movement);
       if (!emit.isDone) {
         emit(MovementsReady(
           summary: summary,
-          isSaving: false,
-          filter: filter,
+          filter: _currentFilter(),
+          searchQuery: _currentSearch(),
         ));
       }
     } catch (_) {
       if (!emit.isDone) {
-        // Reto 3: En fallo de alta, se preserva el estado de lista y se emite Failure
         emit(MovementsFailure(
           message: addErrorMessage,
-          lastReadyState: previousReady?.copyWith(isSaving: false),
+          lastReadyState: last?.copyWith(isSaving: false),
         ));
       }
     }
@@ -101,27 +120,24 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementRemoved event,
     Emitter<MovementsState> emit,
   ) async {
-    final previousReady = _lastReady();
-    final filter = _currentFilter();
-
-    if (previousReady != null) {
-      emit(previousReady.copyWith(isSaving: true));
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(isSaving: true));
     }
-
     try {
       final summary = await repository.removeMovement(event.id);
       if (!emit.isDone) {
         emit(MovementsReady(
           summary: summary,
-          isSaving: false,
-          filter: filter,
+          filter: _currentFilter(),
+          searchQuery: _currentSearch(),
         ));
       }
     } catch (_) {
       if (!emit.isDone) {
         emit(MovementsFailure(
           message: removeErrorMessage,
-          lastReadyState: previousReady?.copyWith(isSaving: false),
+          lastReadyState: last?.copyWith(isSaving: false),
         ));
       }
     }
@@ -131,73 +147,111 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementsCleared event,
     Emitter<MovementsState> emit,
   ) async {
-    final previousReady = _lastReady();
-
-    if (previousReady != null) {
-      emit(previousReady.copyWith(isSaving: true));
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(isSaving: true));
     }
-
     try {
       final summary = await repository.clearMovements();
       if (!emit.isDone) {
         emit(MovementsReady(
           summary: summary,
-          isSaving: false,
-          filter: MovementFilter.all,
+          filter: _currentFilter(),
+          searchQuery: _currentSearch(),
         ));
       }
     } catch (_) {
       if (!emit.isDone) {
         emit(MovementsFailure(
           message: clearErrorMessage,
-          lastReadyState: previousReady?.copyWith(isSaving: false),
+          lastReadyState: last?.copyWith(isSaving: false),
         ));
       }
     }
   }
 
-  /// Reto 1: Manejador de actualización de movimiento
+  /// Reto 1 (Sesión 06): Actualización optimista y rollback automático ante fallo.
   Future<void> _onUpdated(
     MovementUpdated event,
     Emitter<MovementsState> emit,
   ) async {
-    final previousReady = _lastReady();
-    final filter = _currentFilter();
+    final last = _lastReady();
+    if (last == null) return;
 
-    // Reto 2: Guardado visible
-    if (previousReady != null) {
-      emit(previousReady.copyWith(isSaving: true));
-    }
+    final originalSummary = last.summary;
+    final optimisticMovements = last.summary.movements.map((m) {
+      return m.id == event.movement.id ? event.movement : m;
+    }).toList();
+
+    // 1. Actualización inmediata en UI
+    emit(last.copyWith(
+      summary: WalletSummary(movements: optimisticMovements),
+      isSaving: true,
+    ));
 
     try {
       final summary = await repository.updateMovement(event.movement);
       if (!emit.isDone) {
-        emit(MovementsReady(
+        emit(last.copyWith(
           summary: summary,
           isSaving: false,
-          filter: filter,
         ));
       }
     } catch (_) {
+      // 2. Rollback automático ante excepción
       if (!emit.isDone) {
         emit(MovementsFailure(
           message: updateErrorMessage,
-          lastReadyState: previousReady?.copyWith(isSaving: false),
+          lastReadyState: last.copyWith(
+            summary: originalSummary,
+            isSaving: false,
+          ),
         ));
       }
     }
   }
 
-  /// Reto 4: Manejador de cambio de filtro en la presentación
   void _onFilterChanged(
     MovementsFilterChanged event,
     Emitter<MovementsState> emit,
   ) {
-    final current = state;
-    if (current is MovementsReady) {
-      emit(current.copyWith(filter: event.filter));
-    } else if (current is MovementsFailure && current.lastReadyState != null) {
-      emit(current.lastReadyState!.copyWith(filter: event.filter));
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(filter: event.filter));
+    }
+  }
+
+  void _onSearchChanged(
+    MovementsSearchChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(searchQuery: event.query));
+    }
+  }
+
+  Future<void> _onRestored(
+    MovementRestored event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final last = _lastReady();
+    if (last != null) {
+      emit(last.copyWith(isSaving: true));
+    }
+    try {
+      final summary = await repository.addMovement(event.movement);
+      if (!emit.isDone) {
+        emit(last?.copyWith(summary: summary, isSaving: false) ??
+            MovementsReady(summary: summary));
+      }
+    } catch (_) {
+      if (!emit.isDone) {
+        emit(MovementsFailure(
+          message: 'No se pudo restaurar el movimiento.',
+          lastReadyState: last?.copyWith(isSaving: false),
+        ));
+      }
     }
   }
 }
