@@ -33,6 +33,12 @@ class FailingWalletRepository implements WalletRepository {
   Future<WalletSummary> updateMovement(Movement movement) async {
     throw Exception('Error al actualizar');
   }
+
+  @override
+  Stream<WalletSummary> watchSummary() => Stream.fromFuture(loadSummary());
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => Stream.fromFuture(loadSummary());
 }
 
 void main() {

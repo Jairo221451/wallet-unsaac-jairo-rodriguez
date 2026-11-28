@@ -27,6 +27,12 @@ class MockSuccessWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> updateMovement(Movement movement) async =>
       const WalletSummary(movements: []);
+
+  @override
+  Stream<WalletSummary> watchSummary() => Stream.fromFuture(loadSummary());
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => Stream.fromFuture(loadSummary());
 }
 
 class MockFailingWalletRepository implements WalletRepository {
@@ -59,6 +65,12 @@ class MockFailingWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> updateMovement(Movement movement) async =>
       throw Exception('Fallo al actualizar');
+
+  @override
+  Stream<WalletSummary> watchSummary() => Stream.fromFuture(loadSummary());
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => Stream.fromFuture(loadSummary());
 }
 
 void main() {

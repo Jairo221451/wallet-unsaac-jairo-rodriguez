@@ -52,6 +52,12 @@ class WidgetTestFailingRepository implements WalletRepository {
   @override
   Future<WalletSummary> updateMovement(Movement movement) async =>
       const WalletSummary(movements: []);
+
+  @override
+  Stream<WalletSummary> watchSummary() => Stream.fromFuture(loadSummary());
+
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) => Stream.fromFuture(loadSummary());
 }
 
 void main() {
