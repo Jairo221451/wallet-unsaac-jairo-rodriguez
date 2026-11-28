@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 
-/// Fila de un movimiento financiero.
+/// Fila individual de un movimiento financiero en la lista.
 ///
-/// Soporta modo de privacidad para enmascarar el importe individual.
+/// Soporta modo de privacidad, acción de edición (Reto 1) y eliminación.
 class MovementTile extends StatelessWidget {
   const MovementTile({
     super.key,
     required this.movement,
     this.hideAmount = false,
+    this.onEdit,
+    this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -27,8 +31,17 @@ class MovementTile extends StatelessWidget {
         : scheme.error;
 
     return Card(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),
           child: Icon(
@@ -49,12 +62,42 @@ class MovementTile extends StatelessWidget {
           '${movement.category} · ${formatShortDate(movement.date)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontSize: 12.5,
+          ),
         ),
-        trailing: Text(
-          hideAmount
-              ? '${movement.isIncome ? '+' : '-'} S/ •••'
-              : '${movement.isIncome ? '+' : '-'} ${MoneyFormat.soles(movement.amount)}',
-          style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              hideAmount
+                  ? '${movement.isIncome ? '+' : '-'} S/ •••'
+                  : '${movement.isIncome ? '+' : '-'} ${MoneyFormat.soles(movement.amount)}',
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+            if (onEdit != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                tooltip: 'Editar movimiento',
+                visualDensity: VisualDensity.compact,
+                onPressed: onEdit,
+              ),
+            ],
+            if (onDelete != null)
+              IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                tooltip: 'Eliminar movimiento',
+                visualDensity: VisualDensity.compact,
+                color: scheme.error,
+                onPressed: onDelete,
+              ),
+          ],
         ),
       ),
     );

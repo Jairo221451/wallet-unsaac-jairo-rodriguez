@@ -4,15 +4,17 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubit/balance_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubit/balance_state.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
-/// Pantalla principal de Wallet UNSAAC (Sesión 1).
+/// Pantalla principal reactiva gobernada íntegramente por MovementsBloc (Sesión 2).
 class WalletHomePage extends StatefulWidget {
   const WalletHomePage({
     super.key,
@@ -36,17 +38,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
         if (mounted) _showSeedColorPicker(context);
       });
     }
-  }
-
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$feature se habilita en la Sesión 2.'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
   }
 
   void _showSeedColorPicker(BuildContext context) {
@@ -122,6 +113,232 @@ class _WalletHomePageState extends State<WalletHomePage> {
     );
   }
 
+  /// Reto 1: Formulario mínimo para editar título y monto del movimiento.
+  Future<void> _showEditDialog(BuildContext context, Movement movement) async {
+    final titleController = TextEditingController(text: movement.title);
+    final amountController =
+        TextEditingController(text: movement.amount.toStringAsFixed(2));
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          title: const Text('Editar movimiento'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Título o concepto',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      (value == null || value.trim().isEmpty)
+                          ? 'Ingrese un concepto'
+                          : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: amountController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto (S/)',
+                    prefixText: 'S/ ',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Ingrese el monto';
+                    }
+                    final parsed = double.tryParse(value.replaceAll(',', '.'));
+                    if (parsed == null || parsed <= 0) {
+                      return 'Monto inválido (> 0)';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(dialogCtx, true);
+                }
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && context.mounted) {
+      final parsedAmount =
+          double.parse(amountController.text.replaceAll(',', '.'));
+      final updated = movement.copyWith(
+        title: titleController.text.trim(),
+        amount: parsedAmount,
+      );
+      context.read<MovementsBloc>().add(MovementUpdated(updated));
+    }
+  }
+
+  /// Diálogo para registrar un ingreso o egreso interactivo.
+  Future<void> _showAddDialog(BuildContext context,
+      {required MovementType type}) async {
+    final titleController = TextEditingController();
+    final amountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          title: Text(type == MovementType.income
+              ? 'Registrar Ingreso'
+              : 'Registrar Egreso'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Concepto',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      (value == null || value.trim().isEmpty)
+                          ? 'Ingrese un concepto'
+                          : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: amountController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto (S/)',
+                    prefixText: 'S/ ',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Ingrese el monto';
+                    }
+                    final parsed = double.tryParse(value.replaceAll(',', '.'));
+                    if (parsed == null || parsed <= 0) {
+                      return 'Monto inválido (> 0)';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(dialogCtx, true);
+                }
+              },
+              child: const Text('Registrar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && context.mounted) {
+      final parsedAmount =
+          double.parse(amountController.text.replaceAll(',', '.'));
+      final movement = Movement(
+        id: 'tx-${DateTime.now().microsecondsSinceEpoch}',
+        title: titleController.text.trim(),
+        category: type == MovementType.income ? 'Ingreso extra' : 'Gasto vario',
+        amount: parsedAmount,
+        type: type,
+        date: DateTime.now(),
+      );
+      context.read<MovementsBloc>().add(MovementAdded(movement));
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context, String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar movimiento?'),
+        content: const Text(
+          'Esta acción quitará el movimiento de tu billetera y recalculará el saldo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      context.read<MovementsBloc>().add(MovementRemoved(id));
+    }
+  }
+
+  Future<void> _confirmClear(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Vaciar historial?'),
+        content: const Text(
+          'Se eliminarán todos los movimientos registrados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Vaciar todo'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      context.read<MovementsBloc>().add(const MovementsCleared());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -130,6 +347,7 @@ class _WalletHomePageState extends State<WalletHomePage> {
       appBar: AppBar(
         titleSpacing: 20,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.account_balance_wallet_rounded,
@@ -175,120 +393,219 @@ class _WalletHomePageState extends State<WalletHomePage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: BlocBuilder<BalanceCubit, BalanceState>(
-        builder: (context, state) {
-          return switch (state) {
-            BalanceInitial() || BalanceLoading() => const Center(
-              child: CircularProgressIndicator(),
-            ),
-            BalanceFailure(:final message) => _ErrorView(
-              message: message,
-              onRetry: () => context.read<BalanceCubit>().loadSummary(),
-            ),
-            BalanceSuccess(:final summary) =>
-              BlocBuilder<PrivacyCubit, PrivacyState>(
-                builder: (context, privacyState) {
-                  return RefreshIndicator(
-                    onRefresh: () => context.read<BalanceCubit>().loadSummary(),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                      children: [
-                        Text(
-                          'Hola, estudiante UNSAAC',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Este es el resumen de tus finanzas en noviembre de 2026.',
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        BalanceCard(
-                          summary: summary,
-                          hideBalance: privacyState.hideBalance,
-                          onTogglePrivacy: () =>
-                              context.read<PrivacyCubit>().togglePrivacy(),
-                        ),
-                        const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.tonalIcon(
-                                onPressed: () => _showComingSoon(
-                                  context,
-                                  'Registrar ingreso',
-                                ),
-                                icon: const Icon(Icons.add_rounded),
-                                label: const Text('Ingreso'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _showComingSoon(
-                                  context,
-                                  'Registrar egreso',
-                                ),
-                                icon: const Icon(Icons.remove_rounded),
-                                label: const Text('Egreso'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Últimos movimientos',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => _showComingSoon(
-                                context,
-                                'El historial completo',
-                              ),
-                              child: const Text('Ver todos'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        if (summary.isEmpty)
-                          const _EmptyMovements()
-                        else
-                          for (final movement in summary.movements) ...[
-                            MovementTile(
-                              movement: movement,
-                              hideAmount: privacyState.hideBalance,
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                        const SizedBox(height: 12),
-                        FirebaseStatusCard(status: widget.firebaseStatus),
-                        const SizedBox(height: 16),
-                        Center(
-                          child: Text(
-                            'Datos de demostración · Wallet UNSAAC 1.0.0',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
+      // Reto 3: BlocListener que escucha fallos nuevos y despliega SnackBar con reintento
+      body: BlocListener<MovementsBloc, MovementsState>(
+        listenWhen: (previous, current) =>
+            current is MovementsFailure && previous != current,
+        listener: (context, state) {
+          if (state is MovementsFailure) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(state.message),
+                  action: SnackBarAction(
+                    label: 'Reintentar',
+                    onPressed: () => context
+                        .read<MovementsBloc>()
+                        .add(const MovementsStarted()),
+                  ),
+                ),
+              );
+          }
+        },
+        child: BlocBuilder<MovementsBloc, MovementsState>(
+          builder: (context, state) {
+            return switch (state) {
+              MovementsInitial() || MovementsLoading() => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+              MovementsFailure(:final message, :final lastReadyState) =>
+                lastReadyState != null
+                    ? _buildContent(context, lastReadyState)
+                    : _ErrorView(
+                        message: message,
+                        onRetry: () => context
+                            .read<MovementsBloc>()
+                            .add(const MovementsStarted()),
+                      ),
+              MovementsReady() => _buildContent(context, state),
+            };
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, MovementsReady state) {
+    final theme = Theme.of(context);
+
+    return BlocBuilder<PrivacyCubit, PrivacyState>(
+      builder: (context, privacyState) {
+        final summary = state.summary;
+        final visibleMovements = state.visibleMovements;
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            context.read<MovementsBloc>().add(const MovementsStarted());
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              Text(
+                'Hola, estudiante UNSAAC',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Gestión de movimientos y flujo BLoC en tiempo real.',
+                style: TextStyle(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              // Tarjeta de balance con soporte de privacidad
+              BalanceCard(
+                summary: summary,
+                hideBalance: privacyState.hideBalance,
+                onTogglePrivacy: () =>
+                    context.read<PrivacyCubit>().togglePrivacy(),
+              ),
+              const SizedBox(height: 16),
+
+              // Reto 2: Indicador de guardado visible sin destruir la lista
+              if (state.isSaving) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    'Guardando cambios en la billetera...',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              // Botones de acción rápida para agregar ingresos o egresos
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _showAddDialog(
+                        context,
+                        type: MovementType.income,
+                      ),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Ingreso'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showAddDialog(
+                        context,
+                        type: MovementType.expense,
+                      ),
+                      icon: const Icon(Icons.remove_rounded),
+                      label: const Text('Egreso'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Encabezado de la lista con acción para vaciar
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Historial de movimientos',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: summary.isEmpty ? null : () => _confirmClear(context),
+                    icon: const Icon(Icons.clear_all_rounded, size: 18),
+                    label: const Text('Vaciar'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Reto 4: Filtro de presentación con BlocSelector
+              BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
+                selector: (currentState) => switch (currentState) {
+                  MovementsReady(:final filter) => filter,
+                  MovementsFailure(:final lastReadyState)
+                      when lastReadyState != null =>
+                    lastReadyState.filter,
+                  _ => MovementFilter.all,
+                },
+                builder: (context, activeFilter) {
+                  return SegmentedButton<MovementFilter>(
+                    segments: const [
+                      ButtonSegment(
+                        value: MovementFilter.all,
+                        label: Text('Todos'),
+                        icon: Icon(Icons.list_alt_rounded, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: MovementFilter.income,
+                        label: Text('Ingresos'),
+                        icon: Icon(Icons.south_west_rounded, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: MovementFilter.expense,
+                        label: Text('Egresos'),
+                        icon: Icon(Icons.north_east_rounded, size: 16),
+                      ),
+                    ],
+                    selected: {activeFilter},
+                    onSelectionChanged: (newSelection) {
+                      context
+                          .read<MovementsBloc>()
+                          .add(MovementsFilterChanged(newSelection.first));
+                    },
                   );
                 },
               ),
-          };
-        },
-      ),
+              const SizedBox(height: 14),
+
+              // Renderizado de la lista filtrada
+              if (visibleMovements.isEmpty)
+                _EmptyMovements(filter: state.filter)
+              else
+                for (final movement in visibleMovements)
+                  MovementTile(
+                    movement: movement,
+                    hideAmount: privacyState.hideBalance,
+                    onEdit: () => _showEditDialog(context, movement),
+                    onDelete: () => _confirmDelete(context, movement.id),
+                  ),
+
+              const SizedBox(height: 16),
+              FirebaseStatusCard(status: widget.firebaseStatus),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  'Sesión 02 · Flujo BLoC con Entregable D1',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -317,7 +634,7 @@ class _ErrorView extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Revisa la conexión y vuelve a intentarlo.',
+              'Ocurrió un error al cargar la información.',
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
@@ -335,11 +652,21 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _EmptyMovements extends StatelessWidget {
-  const _EmptyMovements();
+  const _EmptyMovements({this.filter = MovementFilter.all});
+
+  final MovementFilter filter;
 
   @override
   Widget build(BuildContext context) {
+    final label = switch (filter) {
+      MovementFilter.income => 'No hay ingresos registrados.',
+      MovementFilter.expense => 'No hay egresos registrados.',
+      MovementFilter.all => 'Todavía no registraste movimientos.',
+    };
+
     return Card(
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -350,7 +677,7 @@ class _EmptyMovements extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            const Text('Todavía no registraste movimientos.'),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
           ],
         ),
       ),
