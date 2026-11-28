@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/balance_cubit.dart';
@@ -10,6 +11,22 @@ class MockSuccessWalletRepository implements WalletRepository {
   Future<WalletSummary> loadSummary() async {
     return const WalletSummary(movements: []);
   }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> clearMovements() async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> removeMovement(String id) async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async =>
+      const WalletSummary(movements: []);
 }
 
 class MockFailingWalletRepository implements WalletRepository {
@@ -26,6 +43,22 @@ class MockFailingWalletRepository implements WalletRepository {
     }
     throw Exception('Error simulado de conexión');
   }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async =>
+      throw Exception('Fallo al agregar');
+
+  @override
+  Future<WalletSummary> clearMovements() async =>
+      throw Exception('Fallo al limpiar');
+
+  @override
+  Future<WalletSummary> removeMovement(String id) async =>
+      throw Exception('Fallo al eliminar');
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async =>
+      throw Exception('Fallo al actualizar');
 }
 
 void main() {

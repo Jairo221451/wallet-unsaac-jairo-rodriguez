@@ -3,8 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/balance_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
@@ -21,20 +24,46 @@ class TestWalletRepository implements WalletRepository {
     }
     return const WalletSummary(movements: []);
   }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> clearMovements() async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> removeMovement(String id) async =>
+      const WalletSummary(movements: []);
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async =>
+      const WalletSummary(movements: []);
 }
 
 void main() {
   Widget buildTestApp({required WalletRepository repository}) {
-    return MultiBlocProvider(
+    return MultiRepositoryProvider(
       providers: [
-        BlocProvider(create: (_) => ThemeCubit()),
-        BlocProvider(create: (_) => PrivacyCubit()),
-        BlocProvider(
-          create: (_) => BalanceCubit(repository: repository)..loadSummary(),
-        ),
+        RepositoryProvider<WalletRepository>.value(value: repository),
       ],
-      child: const MaterialApp(
-        home: WalletHomePage(firebaseStatus: FirebaseStatus.notConfigured()),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => ThemeCubit()),
+          BlocProvider(create: (_) => PrivacyCubit()),
+          BlocProvider(
+            create: (_) => BalanceCubit(repository: repository)..loadSummary(),
+          ),
+          BlocProvider(
+            lazy: false,
+            create: (_) => MovementsBloc(repository: repository)
+              ..add(const MovementsStarted()),
+          ),
+        ],
+        child: const MaterialApp(
+          home: WalletHomePage(firebaseStatus: FirebaseStatus.notConfigured()),
+        ),
       ),
     );
   }
@@ -65,14 +94,14 @@ void main() {
 
     // Muestra vista de error y botón Reintentar
     expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
-    expect(find.text('Reintentar'), findsOneWidget);
+    expect(find.text('Reintentar'), findsWidgets);
 
     // Al solucionar el fallo y presionar Reintentar, se recupera
     repo.shouldFail = false;
-    await tester.tap(find.text('Reintentar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Reintentar').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Saldo disponible'), findsOneWidget);
-    expect(find.text('Reintentar'), findsNothing);
+    expect(find.byIcon(Icons.cloud_off_rounded), findsNothing);
   });
 }
