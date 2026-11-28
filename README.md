@@ -162,8 +162,29 @@ un Bloc completo con eventos, para contrastar ambos enfoques.
 | `test/theme_cubit_test.dart` | Estado inicial, `toggle`, `setMode`, `useSystemMode`. |
 | `test/wallet_summary_test.dart` | Cálculo de ingresos, egresos y saldo en el dominio. |
 | `test/money_format_test.dart` | Formato `S/ 1,274.60` y fechas `dd/mm/aaaa`. |
-| `test/in_memory_wallet_repository_test.dart` | Totales de los datos de demostración. |
+| `test/in_memory_wallet_repository_test.dart` | Totales de los datos de demostración y operaciones CRUD. |
 | `test/widget_test.dart` | Saldo visible y cambio de `themeMode` al pulsar el botón. |
+| `test/movements_bloc_test.dart` | Flujo reactivo BLoC, emisiones selladas, retos 1, 2, 3 y 4 con `bloc_test`. |
+| `test/movements_widget_test.dart` | Renderizado de movimientos, filtrado por tipo y SnackBar de error/reintento. |
+| `test/balance_cubit_test.dart` | Carga asíncrona, fallos y recuperación del balance. |
+| `test/balance_widget_test.dart` | Vista de error controlada y botón interactivo de reintento. |
+| `test/privacy_cubit_test.dart` | Alternancia y persistencia del modo de privacidad. |
+| `test/privacy_widget_test.dart` | Enmascaramiento y revelado de importes en la tarjeta de saldo. |
+
+## Sesión 2 — Entregable D1: Primer flujo BLoC y pruebas unitarias
+
+En esta sesión se migró y consolidó la gestión de movimientos bajo el patrón **BLoC completo** (`MovementsBloc`), cumpliendo con:
+- **Jerarquía sellada de eventos:** `MovementsEvent` (`MovementsStarted`, `MovementAdded`, `MovementRemoved`, `MovementsCleared`, `MovementUpdated`, `MovementsFilterChanged`).
+- **Jerarquía sellada de estados:** `MovementsState` (`MovementsInitial`, `MovementsLoading`, `MovementsReady`, `MovementsFailure`).
+- **Entidades inmutables con Equatable:** `Movement` (con `copyWith` que preserva el identificador) y `WalletSummary`.
+- **Inyección de dependencias limpia:** `RepositoryProvider<WalletRepository>` y `BlocProvider<MovementsBloc>` con `lazy: false`.
+- **Presentación reactiva:** `BlocBuilder` con `switch` exhaustivo y `BlocSelector` para desacoplar reconstrucciones innecesarias.
+
+### Retos Implementados
+1. **Reto 1 (Edición de movimientos):** Método `copyWith` en `Movement`, evento `MovementUpdated`, actualización en memoria conservando orden y recálculo automático de saldo.
+2. **Reto 2 (Guardado visible con `isSaving`):** Campo reactivo `isSaving` en `MovementsReady` que despliega un `LinearProgressIndicator` sin desmontar la lista de transacciones.
+3. **Reto 3 (Error visible y reintento):** `BlocListener` con `listenWhen` que despliega un `SnackBar` con acción «Reintentar», preservando la lista ante fallos secundarios.
+4. **Reto 4 (Filtro por tipo con `BlocSelector`):** `MovementFilter` (`all`, `income`, `expense`) gobernado con `SegmentedButton` y `BlocSelector`, manteniendo el saldo total invariable.
 
 ## Errores frecuentes
 
