@@ -59,6 +59,13 @@ void main() {
     testWidgets('renderiza la lista de movimientos y el saldo reactivo desde BLoC', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       final repo = InMemoryWalletRepository(latency: Duration.zero);
       await tester.pumpWidget(WalletApp(
         firebaseStatus: const FirebaseStatus.notConfigured(),

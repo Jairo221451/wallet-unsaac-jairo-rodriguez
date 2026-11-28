@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/navigation/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
@@ -633,6 +635,14 @@ class _WalletHomePageState extends State<WalletHomePage> {
                   MovementTile(
                     movement: movement,
                     hideAmount: privacyState.hideBalance,
+                    onTap: () {
+                      try {
+                        context.pushNamed(
+                          AppRoutes.movementDetailName,
+                          pathParameters: {'id': movement.id},
+                        );
+                      } catch (_) {}
+                    },
                     onEdit: () => _showEditDialog(context, movement),
                     onDelete: () => _confirmDelete(context, movement.id),
                   ),
