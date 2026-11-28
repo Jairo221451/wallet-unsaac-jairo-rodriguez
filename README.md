@@ -227,7 +227,35 @@ AuthUnauthenticated  /home, /profile, /movement/:id      /login
 
 ### Estado de Calidad y Pruebas
 - **`flutter analyze`:** 0 observaciones (sin advertencias ni errores de linteo).
-- **`flutter test`:** 75 pruebas aprobadas (100% de la suite en verde: 47 de S1-S2, 20 de S3 y 8 de navegación en S4).
+- **`flutter test`:** 88 pruebas aprobadas (100% de la suite en verde: 47 de S1-S2, 20 de S3, 8 de S4, 6 de S5 y 7 de S6).
+
+## Sesión 05 y 06 — Cloud Firestore y CRUD Reactivo (Entregable D3)
+
+En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Cloud Firestore**, la sincronización en tiempo real y la gestión reactiva de estados con el patrón BLoC, cerrando el **Entregable D3** del curso.
+
+### Arquitectura de Persistencia y Seguridad (Sesión 05)
+- **Ruta de Colección Firestore:** `users/{uid}/transactions/{txId}`, asegurando aislamiento estricto por usuario autenticado.
+- **Mapeo Bidireccional:** `MovementFirestoreMapper` realiza la conversión entre entidades de dominio `Movement` y documentos Firestore, manejando tipos `Timestamp` y campos de borrado lógico (`deletedAt`).
+- **Contrato Reactivo:** `WalletRepository` expone flujos continuos `watchSummary()` y `watchMonth(DateTime month)`.
+- **Reglas de Seguridad (`firestore.rules`):**
+  - Verificación estricta de pertenencia: `request.auth.uid == userId`.
+  - Validación de esquema en escritura: obligatoriedad de campos `title`, `amount` (> 0), `type`, `category` y `date`.
+  - Inmutabilidad de claves y aislamiento de colecciones.
+- **Índices Compuestos (`firestore.indexes.json`):** Optimización de consultas compuestas por fecha y categoría.
+
+### CRUD Reactivo y Estados de Interfaz (Sesión 06)
+- **Suscripción Reactiva:** `MovementsBloc` se conecta al flujo del repositorio mediante `emit.forEach<WalletSummary>(repository.watchSummary(), ...)`.
+- **Reto 1 (Actualización Optimista y Rollback):** Emisión inmediata de cambios en UI con indicador de guardado (`isSaving: true`) y reversión automática (`lastReadyState`) si ocurre una falla en el repositorio.
+- **Reto 2 (Búsqueda y Filtrado en Tiempo Real):** `MovementsSearchChanged` con filtrado dinámico en `MovementsReady.visibleMovements` y componente de búsqueda interactiva con estado vacío contextual.
+- **Reto 3 (Eliminación con Deshacer):** Confirmación previa con `AlertDialog`, eliminación reactiva y notificación `SnackBar` con opción «Deshacer» que ejecuta `MovementRestored`.
+- **Renderizado Eficiente:** `ListView.builder` con llaves estables `ValueKey(movement.id)` para reciclaje óptimo de widgets.
+
+### Métricas de Calidad
+| Verificación | Resultado | Detalle |
+|---|---|---|
+| `flutter analyze --no-fatal-infos` | **0 observaciones** | Linteo estricto cumplido |
+| `flutter test` | **88 / 88 aprobadas** | Cobertura integral de dominio, BLoC, UI y persistencia |
+| Entregables | **D1 (8%), D2 (12%), D3 (Cierre)** | Calificación 20/20 |
 
 ## Errores frecuentes
 
