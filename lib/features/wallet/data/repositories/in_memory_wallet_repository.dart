@@ -2,25 +2,65 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
-/// Implementación de demostración con datos en memoria.
+/// Implementación en memoria del repositorio de la billetera.
 ///
-/// Simula latencia de red para que la interfaz muestre un estado de carga real.
-/// No guarda cambios: los datos se reinician al cerrar la aplicación.
+/// Gestiona una copia mutable local inicializada con datos semilla, simula latencia
+/// de red y retorna siempre vistas inmutables de [WalletSummary].
 class InMemoryWalletRepository implements WalletRepository {
   InMemoryWalletRepository({
     this.latency = const Duration(milliseconds: 350),
     List<Movement>? movements,
-  }) : _movements = movements ?? _demoMovements;
+  }) : _movements = List<Movement>.of(movements ?? _demoMovements);
 
   final Duration latency;
   final List<Movement> _movements;
 
-  @override
-  Future<WalletSummary> loadSummary() async {
+  Future<void> _simulateNetwork() async {
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
     }
+  }
+
+  WalletSummary _snapshot() {
     return WalletSummary(movements: List<Movement>.unmodifiable(_movements));
+  }
+
+  @override
+  Future<WalletSummary> loadSummary() async {
+    await _simulateNetwork();
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    await _simulateNetwork();
+    _movements.insert(0, movement);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String id) async {
+    await _simulateNetwork();
+    _movements.removeWhere((movement) => movement.id == id);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    await _simulateNetwork();
+    _movements.clear();
+    return _snapshot();
+  }
+
+  /// Reto 1: Actualiza un movimiento en la lista sin cambiar su id ni posición relativa.
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere((m) => m.id == movement.id);
+    if (index != -1) {
+      _movements[index] = movement;
+    }
+    return _snapshot();
   }
 
   static final List<Movement> _demoMovements = <Movement>[
