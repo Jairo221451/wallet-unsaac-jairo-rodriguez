@@ -186,6 +186,49 @@ En esta sesión se migró y consolidó la gestión de movimientos bajo el patró
 3. **Reto 3 (Error visible y reintento):** `BlocListener` con `listenWhen` que despliega un `SnackBar` con acción «Reintentar», preservando la lista ante fallos secundarios.
 4. **Reto 4 (Filtro por tipo con `BlocSelector`):** `MovementFilter` (`all`, `income`, `expense`) gobernado con `SegmentedButton` y `BlocSelector`, manteniendo el saldo total invariable.
 
+## Sesión 3 — Avance D2: Autenticación con Firebase y Sesión BLoC
+
+- **Arquitectura de Capas de Autenticación:** Dominio (`AuthUser`, `AuthFailureReason`, `AuthException`, `AuthMessages`, `AuthRepository`), Datos (`FirebaseAuthRepository`, `InMemoryAuthRepository` con cuenta demo `estudiante@unsaac.edu.pe` / `wallet123`, `FirebaseAuthErrorMapper`) y Presentación (`AuthBloc`, `LoginPage`, `RegisterPage`, `AuthGate`).
+- **Mapeo de Errores Firebase:** Conversión de códigos nativos (`user-not-found`, `wrong-password`, `email-already-in-use`, etc.) a mensajes en español y fallos tipados.
+- **Flujo de Sesión:** `AuthBloc` reactivo conectado a `authStateChanges` con soporte para login, registro, logout, restablecimiento de contraseña y actualización de nombre.
+
+## Sesión 4 — Cierre D2: Navegación Protegida con GoRouter
+
+En esta sesión se cerró formalmente el **Entregable D2** integrando enrutamiento declarativo mediante `go_router: 18.1.4`, gobernado por el estado reactivo de `AuthBloc`.
+
+### Rutas Declarativas (`AppRoutes`)
+| Ruta | Nombre | Tipo | Pantalla / Componente |
+|---|---|---|---|
+| `/splash` | `splash` | Pública | `SplashPage` (espera de verificación de sesión) |
+| `/login` | `login` | Pública | `LoginPage` (formulario de acceso con validaciones) |
+| `/register` | `register` | Pública | `RegisterPage` (creación de cuenta institucional) |
+| `/home` | `home` | Protegida (Shell) | `WalletHomePage` (billetera, saldo y movimientos) |
+| `/profile` | `profile` | Protegida (Shell) | `ProfilePage` (perfil de usuario y logout) |
+| `/movement/:id` | `movement-detail` | Protegida | `MovementDetailPage` (detalle de transacción por ID) |
+| `errorBuilder` | -- | Pública | `RouteErrorPage` (página 404 con retorno seguro) |
+
+### Matriz de Control de Acceso (`redirect`)
+```text
+Estado AuthBloc      Ubicación Solicitada                Destino Redirección
+---------------------------------------------------------------------------------
+AuthInitial          Cualquiera excepto /splash          /splash
+AuthInitial          /splash                             null (Permitir)
+AuthLoading          Cualquiera                          null (No interrumpir)
+AuthAuthenticated    /splash, /login, /register          /home
+AuthAuthenticated    /home, /profile, /movement/:id      null (Permitir)
+AuthUnauthenticated  /login, /register                   null (Permitir)
+AuthUnauthenticated  /home, /profile, /movement/:id      /login
+```
+
+### Retos de Ampliación de la Sesión 4
+1. **Reto 1 (Enlace profundo a un movimiento):** Ruta `/movement/:id` con validación de existencia de transacción, deep linking nativo y vista amigable ante identificadores no encontrados.
+2. **Reto 2 (Sesión expirada reactiva):** Detección de expiración forzada (`AuthSessionExpiredDetected`), redirección inmediata del guardián y despliegue del banner de advertencia diferenciado en `LoginPage`.
+3. **Reto 3 (Parámetros tipados y validación modular):** Extracción segura y tipado de parámetros con `state.pathParameters` y desacoplamiento en `createAppRouter`.
+
+### Estado de Calidad y Pruebas
+- **`flutter analyze`:** 0 observaciones (sin advertencias ni errores de linteo).
+- **`flutter test`:** 75 pruebas aprobadas (100% de la suite en verde: 47 de S1-S2, 20 de S3 y 8 de navegación en S4).
+
 ## Errores frecuentes
 
 | Síntoma | Causa probable | Solución |
