@@ -35,6 +35,8 @@ class WalletHomePage extends StatefulWidget {
 }
 
 class _WalletHomePageState extends State<WalletHomePage> {
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +45,12 @@ class _WalletHomePageState extends State<WalletHomePage> {
         if (mounted) _showSeedColorPicker(context);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _showSeedColorPicker(BuildContext context) {
@@ -311,7 +319,37 @@ class _WalletHomePageState extends State<WalletHomePage> {
     );
 
     if (confirmed == true && context.mounted) {
-      context.read<MovementsBloc>().add(MovementRemoved(id));
+      final bloc = context.read<MovementsBloc>();
+      final messenger = ScaffoldMessenger.of(context);
+      final currentState = bloc.state;
+      Movement? deletedMovement;
+      if (currentState is MovementsReady) {
+        for (final m in currentState.summary.movements) {
+          if (m.id == id) {
+            deletedMovement = m;
+            break;
+          }
+        }
+      }
+
+      bloc.add(MovementRemoved(id));
+
+      if (deletedMovement != null) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Movimiento "${deletedMovement.title}" eliminado'),
+              action: SnackBarAction(
+                label: 'Deshacer',
+                onPressed: () {
+                  bloc.add(MovementRestored(deletedMovement!));
+                },
+              ),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+      }
     }
   }
 
@@ -588,6 +626,41 @@ class _WalletHomePageState extends State<WalletHomePage> {
               ),
               const SizedBox(height: 8),
 
+              // Reto 2 (Sesión 06): Búsqueda interactiva en tiempo real
+              TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Buscar por concepto o categoría...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: state.searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded),
+                          onPressed: () {
+                            _searchController.clear();
+                            context
+                                .read<MovementsBloc>()
+                                .add(const MovementsSearchChanged(''));
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.35),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (query) {
+                  context
+                      .read<MovementsBloc>()
+                      .add(MovementsSearchChanged(query));
+                },
+              ),
+              const SizedBox(height: 12),
+
               // Reto 4: Filtro de presentación con BlocSelector
               BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
                 selector: (currentState) => switch (currentState) {
@@ -627,32 +700,43 @@ class _WalletHomePageState extends State<WalletHomePage> {
               ),
               const SizedBox(height: 14),
 
-              // Renderizado de la lista filtrada
+              // Renderizado reactivo con ListView.builder y ValueKey (Sesión 06)
               if (visibleMovements.isEmpty)
-                _EmptyMovements(filter: state.filter)
+                _EmptyMovements(
+                  filter: state.filter,
+                  searchQuery: state.searchQuery,
+                )
               else
-                for (final movement in visibleMovements)
-                  MovementTile(
-                    movement: movement,
-                    hideAmount: privacyState.hideBalance,
-                    onTap: () {
-                      try {
-                        context.pushNamed(
-                          AppRoutes.movementDetailName,
-                          pathParameters: {'id': movement.id},
-                        );
-                      } catch (_) {}
-                    },
-                    onEdit: () => _showEditDialog(context, movement),
-                    onDelete: () => _confirmDelete(context, movement.id),
-                  ),
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: visibleMovements.length,
+                  itemBuilder: (context, index) {
+                    final movement = visibleMovements[index];
+                    return MovementTile(
+                      key: ValueKey(movement.id),
+                      movement: movement,
+                      hideAmount: privacyState.hideBalance,
+                      onTap: () {
+                        try {
+                          context.pushNamed(
+                            AppRoutes.movementDetailName,
+                            pathParameters: {'id': movement.id},
+                          );
+                        } catch (_) {}
+                      },
+                      onEdit: () => _showEditDialog(context, movement),
+                      onDelete: () => _confirmDelete(context, movement.id),
+                    );
+                  },
+                ),
 
               const SizedBox(height: 16),
               FirebaseStatusCard(status: widget.firebaseStatus),
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'Sesión 02 · Flujo BLoC con Entregable D1',
+                  'Sesión 06 · CRUD reactivo y estados de interfaz con Entregable D3',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -708,17 +792,23 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _EmptyMovements extends StatelessWidget {
-  const _EmptyMovements({this.filter = MovementFilter.all});
+  const _EmptyMovements({
+    this.filter = MovementFilter.all,
+    this.searchQuery = '',
+  });
 
   final MovementFilter filter;
+  final String searchQuery;
 
   @override
   Widget build(BuildContext context) {
-    final label = switch (filter) {
-      MovementFilter.income => 'No hay ingresos registrados.',
-      MovementFilter.expense => 'No hay egresos registrados.',
-      MovementFilter.all => 'Todavía no registraste movimientos.',
-    };
+    final label = searchQuery.trim().isNotEmpty
+        ? 'No se encontraron movimientos para "$searchQuery".'
+        : switch (filter) {
+            MovementFilter.income => 'No hay ingresos registrados.',
+            MovementFilter.expense => 'No hay egresos registrados.',
+            MovementFilter.all => 'Todavía no registraste movimientos.',
+          };
 
     return Card(
       elevation: 0,
@@ -728,7 +818,9 @@ class _EmptyMovements extends StatelessWidget {
         child: Column(
           children: [
             Icon(
-              Icons.receipt_long_outlined,
+              searchQuery.trim().isNotEmpty
+                  ? Icons.search_off_rounded
+                  : Icons.receipt_long_outlined,
               size: 40,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
