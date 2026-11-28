@@ -15,10 +15,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthPasswordResetRequested>(_onPasswordResetRequested);
     on<AuthDisplayNameUpdated>(_onDisplayNameUpdated);
+    on<AuthSessionExpiredDetected>(_onSessionExpiredDetected);
   }
 
   final AuthRepository repository;
   StreamSubscription<dynamic>? _subscription;
+
+  void _onSessionExpiredDetected(
+    AuthSessionExpiredDetected event,
+    Emitter<AuthState> emit,
+  ) {
+    emit(const AuthUnauthenticated(isSessionExpired: true));
+  }
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
     emit(const AuthLoading());

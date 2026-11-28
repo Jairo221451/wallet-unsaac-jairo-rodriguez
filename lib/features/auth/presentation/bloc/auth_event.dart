@@ -62,3 +62,7 @@ final class AuthDisplayNameUpdated extends AuthEvent {
   @override
   List<Object?> get props => [displayName];
 }
+
+final class AuthSessionExpiredDetected extends AuthEvent {
+  const AuthSessionExpiredDetected();
+}
