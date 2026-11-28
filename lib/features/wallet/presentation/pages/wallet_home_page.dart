@@ -4,6 +4,9 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
+import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
@@ -339,6 +342,36 @@ class _WalletHomePageState extends State<WalletHomePage> {
     }
   }
 
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Deberás volver a ingresar tus credenciales para acceder a tu billetera.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        context.read<AuthBloc>().add(const AuthLogoutRequested());
+      } catch (_) {
+        // En tests unitarios sin AuthBloc inyectado
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -389,6 +422,11 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 onPressed: () => context.read<ThemeCubit>().cycleMode(),
               );
             },
+          ),
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: () => _confirmSignOut(context),
           ),
           const SizedBox(width: 8),
         ],
@@ -445,6 +483,14 @@ class _WalletHomePageState extends State<WalletHomePage> {
         final summary = state.summary;
         final visibleMovements = state.visibleMovements;
 
+        final authState = context.watch<AuthBloc?>()?.state;
+        final greetingName = switch (authState) {
+          AuthAuthenticated(:final user) => user.displayName?.isNotEmpty == true
+              ? user.displayName!
+              : user.email.split('@').first,
+          _ => 'estudiante UNSAAC',
+        };
+
         return RefreshIndicator(
           onRefresh: () async {
             context.read<MovementsBloc>().add(const MovementsStarted());
@@ -453,7 +499,7 @@ class _WalletHomePageState extends State<WalletHomePage> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               Text(
-                'Hola, estudiante UNSAAC',
+                'Hola, $greetingName',
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
