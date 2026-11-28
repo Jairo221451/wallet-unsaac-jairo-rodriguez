@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:wallet_unsaac/core/navigation/app_routes.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
@@ -49,10 +51,18 @@ class _RegisterPageState extends State<RegisterPage> {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state is AuthAuthenticated) {
-          // Si el registro fue exitoso, cerramos la pantalla de registro
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context);
+          // Si el registro fue exitoso, redirigimos o cerramos la pantalla
+          try {
+            context.goNamed(AppRoutes.homeName);
+          } catch (_) {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            }
           }
+        } else if (state is AuthUnauthenticated && state.message != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(state.message!)));
         }
       },
       builder: (context, authState) {
@@ -160,7 +170,15 @@ class _RegisterPageState extends State<RegisterPage> {
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),
               TextButton(
-                onPressed: isLoading ? null : () => Navigator.pop(context),
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        try {
+                          context.pop();
+                        } catch (_) {
+                          Navigator.pop(context);
+                        }
+                      },
                 child: const Text('Inicia sesión'),
               ),
             ],

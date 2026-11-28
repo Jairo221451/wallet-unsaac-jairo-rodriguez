@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:wallet_unsaac/core/navigation/app_routes.dart';
 import 'package:wallet_unsaac/features/auth/domain/entities/auth_failure.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
@@ -98,13 +100,25 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, authState) {
-        final isLoading = authState is AuthLoading;
+    return BlocListener<AuthBloc, AuthState>(
+      listenWhen: (previous, current) =>
+          current is AuthUnauthenticated &&
+          current.message != null &&
+          (previous is! AuthUnauthenticated || previous.message != current.message),
+      listener: (context, state) {
+        if (state is AuthUnauthenticated && state.message != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(state.message!)));
+        }
+      },
+      child: BlocBuilder<AuthBloc, AuthState>(
+        builder: (context, authState) {
+          final isLoading = authState is AuthLoading;
 
-        return AuthScaffold(
-          title: 'Wallet UNSAAC',
-          subtitle: 'Ingresa con tu correo y contraseña institucional',
+          return AuthScaffold(
+            title: 'Wallet UNSAAC',
+            subtitle: 'Ingresa con tu correo y contraseña institucional',
           body: Form(
             key: _formKey,
             child: Column(
@@ -213,12 +227,16 @@ class _LoginPageState extends State<LoginPage> {
                 onPressed: isLoading
                     ? null
                     : () {
-                        Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterPage(),
-                          ),
-                        );
+                        try {
+                          context.pushNamed(AppRoutes.registerName);
+                        } catch (_) {
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterPage(),
+                            ),
+                          );
+                        }
                       },
                 child: const Text('Regístrate aquí'),
               ),
@@ -226,6 +244,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
         );
       },
-    );
-  }
+    ),
+  );
+}
 }
