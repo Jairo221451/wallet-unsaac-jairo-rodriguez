@@ -12,6 +12,7 @@ import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_rep
 import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_event.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/firestore_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -102,7 +103,17 @@ class _WalletAppState extends State<WalletApp> {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<WalletRepository>(
-          create: (_) => widget.repository ?? InMemoryWalletRepository(),
+          create: (_) {
+            if (widget.repository != null) return widget.repository!;
+            if (widget.firebaseStatus.isReady) {
+              try {
+                return FirestoreWalletRepository();
+              } catch (_) {
+                return InMemoryWalletRepository();
+              }
+            }
+            return InMemoryWalletRepository();
+          },
         ),
         RepositoryProvider<AuthRepository>.value(
           value: _authRepository,
