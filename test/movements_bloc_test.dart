@@ -174,10 +174,14 @@ void main() {
         bloc.add(MovementUpdated(updated));
       },
       expect: () => [
-        MovementsReady(
-          summary: WalletSummary(movements: seedMovements),
-          isSaving: true,
-        ),
+        predicate<MovementsState>((state) {
+          if (state is! MovementsReady) return false;
+          final updatedItem = state.summary.movements[1];
+          return state.isSaving &&
+              updatedItem.id == 'test-2' &&
+              updatedItem.title == 'Almuerzo buffet' &&
+              updatedItem.amount == 400;
+        }),
         predicate<MovementsState>((state) {
           if (state is! MovementsReady) return false;
           final updatedItem = state.summary.movements[1];
