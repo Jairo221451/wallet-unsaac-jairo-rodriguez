@@ -1,22 +1,21 @@
-# Wallet UNSAAC — proyecto base de la Sesión 1
+# Wallet UNSAAC — Proyecto Integral Unidad II (Sesiones 1 a 6)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
-(IF616AIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas
-de la UNSAAC.
+(IF616BIN)** de la Escuela Profesional de Ingeniería Informática y de Sistemas
+de la UNSAAC — Semestre Académico 2026-II.
 
-Esta es la versión de la **Sesión 1 (lunes 9 de noviembre de 2026)**: arquitectura
-por capas, patrón BLoC con `ThemeCubit`, Material 3 y conexión preparada para
-Firebase. Los datos son de demostración y viven en memoria; la autenticación y
-Firestore se incorporan en las sesiones 3 y 5.
+Estudiante: **Rodriguez Ccoyto, Jairo Jaser (Código: 221451)** · Docente: **Mtro. Ing. Yover Collantes Valer**.
+
+Implementa arquitectura limpia por capas, patrón BLoC completo (`MovementsBloc`, `AuthBloc`, `ThemeCubit`, `PrivacyCubit`), autenticación con Firebase Auth, navegación declarativa protegida con GoRouter, persistencia reactiva en Cloud Firestore y CRUD en tiempo real.
 
 ## Estado verificado
 
 | Verificación | Resultado |
 |---|---|
 | `flutter --version` | Flutter 3.44.9 · Dart 3.12.2 (canal estable) |
-| `flutter analyze` | Sin observaciones |
-| `flutter test` | 13 pruebas aprobadas |
-| Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
+| `flutter analyze` | Sin observaciones (0 errores / 0 advertencias) |
+| `flutter test` | 88 pruebas aprobadas (100 % en verde) |
+| Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) y Web |
 
 > El proyecto no incluye credenciales reales de Firebase. Mientras
 > `lib/firebase_options.dart` conserve los marcadores `REEMPLAZAR_...`, la app
@@ -159,17 +158,24 @@ un Bloc completo con eventos, para contrastar ambos enfoques.
 
 | Archivo | Qué verifica |
 |---|---|
-| `test/theme_cubit_test.dart` | Estado inicial, `toggle`, `setMode`, `useSystemMode`. |
-| `test/wallet_summary_test.dart` | Cálculo de ingresos, egresos y saldo en el dominio. |
-| `test/money_format_test.dart` | Formato `S/ 1,274.60` y fechas `dd/mm/aaaa`. |
-| `test/in_memory_wallet_repository_test.dart` | Totales de los datos de demostración y operaciones CRUD. |
-| `test/widget_test.dart` | Saldo visible y cambio de `themeMode` al pulsar el botón. |
-| `test/movements_bloc_test.dart` | Flujo reactivo BLoC, emisiones selladas, retos 1, 2, 3 y 4 con `bloc_test`. |
+| `test/theme_cubit_test.dart` | Estado inicial, `toggle`, `setMode`, `useSystemMode` y `cycleMode`. |
+| `test/theme_preferences_test.dart` | Persistencia del modo de tema en `SharedPreferences` y recuperación ante valores corruptos. |
+| `test/color_seed_test.dart` | Cambio dinámico de color semilla Material 3 y verificación de paleta. |
+| `test/widget_test.dart` | Saldo visible de demostración y ciclo de tema en `WalletApp`. |
+| `test/movements_bloc_test.dart` | Flujo reactivo BLoC, emisiones selladas, actualización optimista y retos con `bloc_test`. |
 | `test/movements_widget_test.dart` | Renderizado de movimientos, filtrado por tipo y SnackBar de error/reintento. |
 | `test/balance_cubit_test.dart` | Carga asíncrona, fallos y recuperación del balance. |
 | `test/balance_widget_test.dart` | Vista de error controlada y botón interactivo de reintento. |
 | `test/privacy_cubit_test.dart` | Alternancia y persistencia del modo de privacidad. |
 | `test/privacy_widget_test.dart` | Enmascaramiento y revelado de importes en la tarjeta de saldo. |
+| `test/auth_bloc_test.dart` | Ciclo de autenticación, login, registro, logout, reset de clave y cambio de nombre. |
+| `test/auth_validators_test.dart` | Validaciones de correo, contraseña, confirmación y nombre. |
+| `test/auth_widget_test.dart` | Formularios de acceso y registro con mensajes de error controlados. |
+| `test/firebase_auth_error_mapper_test.dart` | Traducción de códigos nativos de Firebase Auth a mensajes en español. |
+| `test/navigation_test.dart` | Guardián `redirect`, `StatefulShellRoute`, deep linking `/movement/:id`, error 404 y sesión expirada. |
+| `test/movement_firestore_mapper_test.dart` | Serialización/deserialización `Timestamp`, tipos seguros y campo `deletedAt`. |
+| `test/wallet_repository_stream_test.dart` | Emisiones reactivas de `watchSummary()`, rango mensual `watchMonth()` y `softDelete()`. |
+| `test/movements_crud_widget_test.dart` | `emit.forEach`, actualización optimista con rollback, búsqueda interactiva, estado vacío, `ListView.builder` con `ValueKey` y restauración (Deshacer). |
 
 ## Sesión 2 — Entregable D1: Primer flujo BLoC y pruebas unitarias
 
@@ -220,6 +226,11 @@ AuthUnauthenticated  /login, /register                   null (Permitir)
 AuthUnauthenticated  /home, /profile, /movement/:id      /login
 ```
 
+### Diferencia entre `go`, `push` y `pop` (GoRouter)
+- **`context.go` / `goNamed`:** Reemplaza la ubicación actual en el stack de navegación (usado en redirecciones de sesión, cambio de pestañas principales y retorno desde error 404).
+- **`context.push` / `pushNamed`:** Apila una nueva pantalla encima de la actual preservando el historial anterior (usado al abrir `/register` desde `/login` o `/movement/:id` desde `/home`).
+- **`context.pop`:** Cierra la pantalla superior de la pila y regresa exactamente a la vista previa.
+
 ### Retos de Ampliación de la Sesión 4
 1. **Reto 1 (Enlace profundo a un movimiento):** Ruta `/movement/:id` con validación de existencia de transacción, deep linking nativo y vista amigable ante identificadores no encontrados.
 2. **Reto 2 (Sesión expirada reactiva):** Detección de expiración forzada (`AuthSessionExpiredDetected`), redirección inmediata del guardián y despliegue del banner de advertencia diferenciado en `LoginPage`.
@@ -234,14 +245,30 @@ AuthUnauthenticated  /home, /profile, /movement/:id      /login
 En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Cloud Firestore**, la sincronización en tiempo real y la gestión reactiva de estados con el patrón BLoC, cerrando el **Entregable D3** del curso.
 
 ### Arquitectura de Persistencia y Seguridad (Sesión 05)
-- **Ruta de Colección Firestore:** `users/{uid}/transactions/{txId}`, asegurando aislamiento estricto por usuario autenticado.
-- **Mapeo Bidireccional:** `MovementFirestoreMapper` realiza la conversión entre entidades de dominio `Movement` y documentos Firestore, manejando tipos `Timestamp` y campos de borrado lógico (`deletedAt`).
-- **Contrato Reactivo:** `WalletRepository` expone flujos continuos `watchSummary()` y `watchMonth(DateTime month)`.
-- **Reglas de Seguridad (`firestore.rules`):**
-  - Verificación estricta de pertenencia: `request.auth.uid == userId`.
-  - Validación de esquema en escritura: obligatoriedad de campos `title`, `amount` (> 0), `type`, `category` y `date`.
-  - Inmutabilidad de claves y aislamiento de colecciones.
-- **Índices Compuestos (`firestore.indexes.json`):** Optimización de consultas compuestas por fecha y categoría.
+- **Ruta de Colección Firestore:** `users/{uid}/transactions/{txId}`, asegurando aislamiento estricto por usuario autenticado. El identificador `id` corresponde al ID del documento (`DocumentSnapshot.id`) y no se duplica como campo interno.
+- **Esquema de campos:**
+
+| Campo | Tipo Firestore | Obligatorio | Validación en `firestore.rules` |
+|---|---|---|---|
+| `title` | `string` | Sí | Longitud entre 1 y 120 caracteres |
+| `category` | `string` | Sí | Longitud máxima de 60 caracteres |
+| `amount` | `number` | Sí | Estrictamente positivo (`> 0`) |
+| `type` | `string` | Sí | Valores permitidos: `'income'` o `'expense'` |
+| `date` | `timestamp` | Sí | Marca temporal UTC (`Timestamp`) |
+| `deletedAt` | `timestamp` | No | Opcional para borrado lógico (Reto 2 S5 / Reto 3 S6) |
+
+- **Mapeo Bidireccional:** `MovementFirestoreMapper` (`fromSnapshot`, `fromMap`, `toMap`) realiza la conversión segura entre entidades de dominio `Movement` y documentos Firestore con `Timestamp`.
+- **Contrato Reactivo y Espera de Sesión:** `WalletRepository` expone `watchSummary()` y `watchMonth(DateTime month)`. En `FirestoreWalletRepository`, ambos streams observan `_auth.authStateChanges().asyncExpand(...)` para esperar la restauración de sesión, evitar lecturas con `uid` nulo y cambiar de colección automáticamente al alternar cuentas.
+- **Caché sin conexión (Offline Persistence):** Cloud Firestore mantiene caché local en disco habilitada por defecto en Android/iOS; las lecturas funcionan sin red desde la caché y las escrituras locales se sincronizan automáticamente al recuperar conectividad, siendo validadas por `firestore.rules` al llegar al servidor.
+- **Matriz de Aislamiento Verificada en el Simulador de Reglas de Firebase Console:**
+
+| Escenario simulado | Usuario A (`uid: userA`) | Usuario B (`uid: userB`) |
+|---|---|---|
+| Leer `/users/userA/transactions/tx-1` | **Permitido** (Autorizado) | **Denegado** (`permission-denied`) |
+| Crear movimiento con `amount <= 0` o `type` inválido | **Denegado** | **Denegado** |
+| Eliminar su propio documento | **Permitido** | **Denegado** (si es ajeno) |
+
+- **Índices Compuestos (`firestore.indexes.json`):** Índices en `transactions` sobre `(type ASC, date DESC)` y `(category ASC, date DESC)`.
 
 ### CRUD Reactivo y Estados de Interfaz (Sesión 06)
 - **Suscripción Reactiva:** `MovementsBloc` se conecta al flujo del repositorio mediante `emit.forEach<WalletSummary>(repository.watchSummary(), ...)`.
@@ -281,5 +308,5 @@ En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Clo
 
 ## Licencia y uso académico
 
-Material elaborado para el curso IF616AIN de la UNSAAC. El código puede usarse
+Material elaborado para el curso IF616BIN de la UNSAAC. El código puede usarse
 libremente con fines académicos; se agradece citar la fuente.

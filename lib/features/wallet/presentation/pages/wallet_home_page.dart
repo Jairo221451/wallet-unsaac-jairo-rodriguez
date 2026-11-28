@@ -705,6 +705,14 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 _EmptyMovements(
                   filter: state.filter,
                   searchQuery: state.searchQuery,
+                  onAdd: state.searchQuery.trim().isEmpty
+                      ? () => _showAddDialog(
+                            context,
+                            type: state.filter == MovementFilter.income
+                                ? MovementType.income
+                                : MovementType.expense,
+                          )
+                      : null,
                 )
               else
                 ListView.builder(
@@ -795,10 +803,12 @@ class _EmptyMovements extends StatelessWidget {
   const _EmptyMovements({
     this.filter = MovementFilter.all,
     this.searchQuery = '',
+    this.onAdd,
   });
 
   final MovementFilter filter;
   final String searchQuery;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -825,7 +835,19 @@ class _EmptyMovements extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            if (onAdd != null) ...[
+              const SizedBox(height: 14),
+              FilledButton.tonalIcon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Registrar movimiento'),
+              ),
+            ],
           ],
         ),
       ),

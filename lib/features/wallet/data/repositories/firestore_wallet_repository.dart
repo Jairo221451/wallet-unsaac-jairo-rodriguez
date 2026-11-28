@@ -39,15 +39,20 @@ class FirestoreWalletRepository implements WalletRepository {
 
   @override
   Stream<WalletSummary> watchSummary() {
-    return _userTransactionsRef()
-        .orderBy('date', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      final movements = snapshot.docs
-          .map((doc) => MovementFirestoreMapper.fromSnapshot(doc))
-          .where((m) => !m.isDeleted)
-          .toList();
-      return WalletSummary(movements: movements);
+    return _auth.authStateChanges().asyncExpand((user) {
+      if (user == null) {
+        return Stream.value(const WalletSummary(movements: []));
+      }
+      return _userTransactionsRef(user.uid)
+          .orderBy('date', descending: true)
+          .snapshots()
+          .map((snapshot) {
+        final movements = snapshot.docs
+            .map((doc) => MovementFirestoreMapper.fromSnapshot(doc))
+            .where((m) => !m.isDeleted)
+            .toList();
+        return WalletSummary(movements: movements);
+      });
     });
   }
 
@@ -57,23 +62,32 @@ class FirestoreWalletRepository implements WalletRepository {
     final start = DateTime(month.year, month.month, 1);
     final end = DateTime(month.year, month.month + 1, 1);
 
-    return _userTransactionsRef()
-        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('date', isLessThan: Timestamp.fromDate(end))
-        .orderBy('date', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      final movements = snapshot.docs
-          .map((doc) => MovementFirestoreMapper.fromSnapshot(doc))
-          .where((m) => !m.isDeleted)
-          .toList();
-      return WalletSummary(movements: movements);
+    return _auth.authStateChanges().asyncExpand((user) {
+      if (user == null) {
+        return Stream.value(const WalletSummary(movements: []));
+      }
+      return _userTransactionsRef(user.uid)
+          .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+          .where('date', isLessThan: Timestamp.fromDate(end))
+          .orderBy('date', descending: true)
+          .snapshots()
+          .map((snapshot) {
+        final movements = snapshot.docs
+            .map((doc) => MovementFirestoreMapper.fromSnapshot(doc))
+            .where((m) => !m.isDeleted)
+            .toList();
+        return WalletSummary(movements: movements);
+      });
     });
   }
 
   @override
   Future<WalletSummary> loadSummary() async {
-    final snapshot = await _userTransactionsRef()
+    final user = _auth.currentUser;
+    if (user == null) {
+      return const WalletSummary(movements: []);
+    }
+    final snapshot = await _userTransactionsRef(user.uid)
         .orderBy('date', descending: true)
         .get();
 
