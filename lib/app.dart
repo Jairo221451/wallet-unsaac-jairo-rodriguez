@@ -18,6 +18,9 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
 
 /// Raíz de la aplicación Wallet UNSAAC gobernada por navegación declarativa con [GoRouter],
 /// inyección de dependencias mediante [MultiRepositoryProvider] y [MultiBlocProvider].
@@ -27,6 +30,7 @@ class WalletApp extends StatefulWidget {
     required this.firebaseStatus,
     this.repository,
     this.authRepository,
+    this.weatherRepository,
     this.authBloc,
     this.themePreferences,
     this.initialThemeMode = ThemeMode.system,
@@ -40,6 +44,7 @@ class WalletApp extends StatefulWidget {
   /// Permite inyectar repositorios de prueba para aislar tests sin red.
   final WalletRepository? repository;
   final AuthRepository? authRepository;
+  final WeatherRepository? weatherRepository;
   final AuthBloc? authBloc;
   final ThemePreferences? themePreferences;
   final ThemeMode initialThemeMode;
@@ -118,6 +123,10 @@ class _WalletAppState extends State<WalletApp> {
         RepositoryProvider<AuthRepository>.value(
           value: _authRepository,
         ),
+        RepositoryProvider<WeatherRepository>(
+          create: (_) =>
+              widget.weatherRepository ?? OpenMeteoWeatherRepository(),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -135,6 +144,11 @@ class _WalletAppState extends State<WalletApp> {
             create: (context) => MovementsBloc(
               repository: context.read<WalletRepository>(),
             )..add(const MovementsStarted()),
+          ),
+          BlocProvider(
+            create: (context) => WeatherBloc(
+              repository: context.read<WeatherRepository>(),
+            ),
           ),
         ],
         child: BlocBuilder<ThemeCubit, ThemeState>(

@@ -18,6 +18,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.d
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
+import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
 
 /// Pantalla principal reactiva gobernada íntegramente por MovementsBloc (Sesión 2).
 class WalletHomePage extends StatefulWidget {
@@ -561,6 +563,12 @@ class _WalletHomePageState extends State<WalletHomePage> {
               ),
               const SizedBox(height: 16),
 
+              // Tarjeta de clima desacoplada vía API REST (Sesión 07)
+              if (context.read<WeatherBloc?>() != null) ...[
+                const WeatherCard(),
+                const SizedBox(height: 16),
+              ],
+
               // Reto 2: Indicador de guardado visible sin destruir la lista
               if (state.isSaving) ...[
                 const LinearProgressIndicator(),
@@ -744,7 +752,7 @@ class _WalletHomePageState extends State<WalletHomePage> {
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'Sesión 06 · CRUD reactivo y estados de interfaz con Entregable D3',
+                  'Sesión 07 · Integración API REST y manejo de errores (Base D4)',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
