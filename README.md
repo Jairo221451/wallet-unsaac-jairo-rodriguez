@@ -182,6 +182,12 @@ un Bloc completo con eventos, para contrastar ambos enfoques.
 | `test/exchange_repository_test.dart` | Reto 1: segunda fuente REST pública (Frankfurter API) para tipo de cambio USD/EUR. |
 | `test/dashboard_calculator_test.dart` | Motor puro `DashboardCalculator`: KPIs, categorías, cubetas mensuales, filtros, saldo acumulado (Reto 1), variación mensual con división por cero (Reto 2) y exportación CSV sin PII (Reto 3). |
 | `test/dashboard_page_test.dart` | Widget `DashboardPage`: tarjetas KPI, `PieChart`, `BarChart`, `LineChart`, filtro de egresos, estado vacío, recuperación ante error y copiado CSV. |
+| `test/mocktail_auth_bloc_test.dart` | Pruebas de `AuthBloc` con `MockAuthRepository` (`mocktail`) y verificación de interacciones (`verify`). |
+| `test/mocktail_weather_bloc_test.dart` | Pruebas de `WeatherBloc` con `MockWeatherRepository` (`mocktail`), respaldo en caché y reintento. |
+| `test/dashboard_edge_test.dart` | Casos borde de `DashboardCalculator` (vacío, saldo negativo, frontera de año, importes altos). |
+| `test/weather_failure_messages_test.dart` | Validación exhaustiva de `WeatherFailureReason.isTransient`, `WeatherMessages` y códigos WMO. |
+| `test/dashboard_benchmark_test.dart` | Reto 2 (S9): benchmark de `DashboardCalculator.build` con 1 000 y 10 000 movimientos. |
+| `integration_test/app_test.dart` | Prueba de integración E2E del flujo crítico `Login -> Billetera -> Panel`. |
 
 ## Sesión 2 — Entregable D1: Primer flujo BLoC y pruebas unitarias
 
@@ -287,8 +293,9 @@ En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Clo
 | Verificación | Resultado | Detalle |
 |---|---|---|
 | `flutter analyze --no-fatal-infos` | **0 observaciones** | Linteo estricto cumplido |
-| `flutter test` | **120 / 120 aprobadas** | Cobertura integral de dominio, BLoC, UI, Firestore, APIs REST y Panel de gráficas |
-| Entregables | **D1, D2, D3, D4 (Cierre S8)** | Calidad verificada en todas las ramas |
+| `flutter test --coverage` | **137 / 137 aprobadas** | Cobertura real medida: **79.3%** (1 929 / 2 433 líneas) |
+| Integración y Benchmark | **E2E + 1k/10k ms** | `7.64 ms` (1 000 mov.) / `54.10 ms` (10 000 mov.) |
+| Entregables | **D1, D2, D3, D4, D5 (S9)** | Calidad, rendimiento y seguridad verificados |
 
 ## Sesión 07 — Integración de APIs REST y Manejo de Errores (Base D4)
 
@@ -335,6 +342,15 @@ En esta sesión se cerró el **Entregable D4** incorporando una pestaña analít
 1. **Reto 1 (Curva de saldo acumulado):** `BalancePoint` y `LineChart` cronológico con área sombreada que refleja la evolución del patrimonio neto.
 2. **Reto 2 (Comparación mensual de gastos):** Tarjeta `_MonthVariationCard` que calcula la variación porcentual del gasto del mes actual frente al mes anterior, devolviendo `null` («Sin referencia previa») cuando el mes anterior suma `0` para evitar `NaN`/`Infinity`.
 3. **Reto 3 (Exportación CSV agregada sin PII):** `DashboardCalculator.toCsv(data)` copia al portapapeles únicamente `categoria,monto_soles,porcentaje`, excluyendo explícitamente `uid`, correos, títulos individuales e identificadores de documentos.
+
+## Sesión 09 — Pruebas, Rendimiento y Seguridad (Entregable D5)
+
+En esta sesión se consolidó la calidad de producción de *Wallet UNSAAC* cumpliendo el **Entregable D5**:
+
+- **Pruebas con `mocktail: ^1.0.5` e integración:** Se incorporaron pruebas con mocks y `verify(...)` sobre `AuthBloc` y `WeatherBloc`, casos borde de `DashboardCalculator`, validación completa de `WeatherFailureReason` y el flujo E2E `integration_test/app_test.dart`.
+- **Cobertura real medida (`docs/cobertura.md`):** `79.3%` global (`1 929 / 2 433` líneas en 57 archivos), con `92.9%` en `features/dashboard` y `89.5%` en `features/weather`.
+- **Rendimiento y Benchmark (`docs/informe_rendimiento.md`):** `RepaintBoundary` en las 3 gráficas `fl_chart`, `ListView.builder` con `ValueKey` y benchmark real de `DashboardCalculator.build`: **7.64 ms** para 1 000 movimientos y **54.10 ms** para 10 000 movimientos.
+- **Seguridad y escaneo de secretos (`docs/seguridad.md`):** Checklist OWASP MASVS + Firebase, escaneo automatizado de 231 archivos e historial completo Git (`0` secretos privados expuestos) y comando de ofuscación `flutter build apk --release --obfuscate --split-debug-info=build/symbols`.
 
 ## Errores frecuentes
 
