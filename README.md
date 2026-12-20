@@ -352,6 +352,27 @@ En esta sesión se consolidó la calidad de producción de *Wallet UNSAAC* cumpl
 - **Rendimiento y Benchmark (`docs/informe_rendimiento.md`):** `RepaintBoundary` en las 3 gráficas `fl_chart`, `ListView.builder` con `ValueKey` y benchmark real de `DashboardCalculator.build`: **7.64 ms** para 1 000 movimientos y **54.10 ms** para 10 000 movimientos.
 - **Seguridad y escaneo de secretos (`docs/seguridad.md`):** Checklist OWASP MASVS + Firebase, escaneo automatizado de 231 archivos e historial completo Git (`0` secretos privados expuestos) y comando de ofuscación `flutter build apk --release --obfuscate --split-debug-info=build/symbols`.
 
+## Sesión 10 — Publicación en Google Play y Cierre (Entregable E4)
+
+En la sesión final de la Unidad II se preparó la aplicación para distribución en Android (versión `10.0.0+10`), asegurando firma digital, aislamiento de entornos, integración continua y documentación completa:
+
+- **Firma condicional y seguridad de credenciales:** `android/app/build.gradle.kts` lee `android/key.properties` si existe (usando `android/keystore/wallet-unsaac.jks`, ambos excluidos por `.gitignore`) y recurre a firma `debug` únicamente si faltan en entornos de desarrollo. Se versionó únicamente `android/key.properties.example`.
+- **Reto 2 — Integración Continua (CI):** Pipeline en `.github/workflows/ci.yml` que ejecuta `flutter analyze`, `flutter test --coverage` y compilación condicional del AAB firmado desde GitHub Secrets.
+- **Reto 3 — Flavors de entorno (`dev` y `prod`):** Configurados en `android/app/build.gradle.kts` (`pe.edu.unsaac.wallet_unsaac.dev` vs. `pe.edu.unsaac.wallet_unsaac`) combinados con `--dart-define`.
+- **Compilación y verificación del App Bundle firmado y ofuscado:**
+  ```bash
+  flutter build appbundle --release --flavor prod \
+    --obfuscate --split-debug-info=build/symbols \
+    --dart-define=WEATHER_BASE_URL=https://api.open-meteo.com
+
+  jarsigner -verify -certs build/app/outputs/bundle/prodRelease/app-prod-release.aab
+  ```
+- **Documentación de cierre (`docs/`):**
+  - [Guía de publicación y Seguridad de Datos](docs/publicacion.md)
+  - [Checklist de publicación](docs/checklist_publicacion.md)
+  - [Manual de usuario](docs/manual_usuario.md) · [Manual técnico](docs/manual_tecnico.md)
+  - [Guion de video](docs/guion_video.md) · [Estructura del póster](docs/poster.md)
+
 ## Errores frecuentes
 
 | Síntoma | Causa probable | Solución |
