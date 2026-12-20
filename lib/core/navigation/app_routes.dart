@@ -12,6 +12,9 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String homeName = 'home';
 
+  static const String dashboard = '/dashboard';
+  static const String dashboardName = 'dashboard';
+
   static const String profile = '/profile';
   static const String profileName = 'profile';
 

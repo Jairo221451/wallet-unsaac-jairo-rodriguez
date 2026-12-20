@@ -752,7 +752,7 @@ class _WalletHomePageState extends State<WalletHomePage> {
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'Sesión 07 · Integración API REST y manejo de errores (Base D4)',
+                  'Sesión 08 · Panel de indicadores y gráficas con fl_chart (Cierre D4)',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

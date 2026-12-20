@@ -8,6 +8,7 @@ import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/bloc/auth_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/shell_scaffold.dart';
 import 'package:wallet_unsaac/features/profile/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/splash/presentation/pages/splash_page.dart';
@@ -25,6 +26,7 @@ GoRouter createAppRouter({
 }) {
   final rootKey = rootNavigatorKey ?? GlobalKey<NavigatorState>(debugLabel: 'root');
   final shellHomeKey = GlobalKey<NavigatorState>(debugLabel: 'shellHome');
+  final shellDashboardKey = GlobalKey<NavigatorState>(debugLabel: 'shellDashboard');
   final shellProfileKey = GlobalKey<NavigatorState>(debugLabel: 'shellProfile');
 
   return GoRouter(
@@ -112,6 +114,16 @@ GoRouter createAppRouter({
                 name: AppRoutes.homeName,
                 builder: (context, state) =>
                     WalletHomePage(firebaseStatus: firebaseStatus),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            navigatorKey: shellDashboardKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.dashboard,
+                name: AppRoutes.dashboardName,
+                builder: (context, state) => const DashboardPage(),
               ),
             ],
           ),
