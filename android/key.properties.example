@@ -1,0 +1,8 @@
+# Plantilla de credenciales de firma para compilaciones release Android (Sesión 10).
+# Copie este archivo a `android/key.properties` (ignorado por Git) y complete sus valores reales.
+# NUNCA suba `android/key.properties` ni archivos `.jks`/`.keystore` al repositorio.
+
+storePassword=REEMPLAZAR_CLAVE_KEYSTORE
+keyPassword=REEMPLAZAR_CLAVE_ALIAS
+keyAlias=wallet-unsaac
+storeFile=../keystore/wallet-unsaac.jks
