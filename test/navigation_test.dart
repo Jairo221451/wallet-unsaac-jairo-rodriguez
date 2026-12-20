@@ -17,6 +17,9 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
 
 void main() {
   Widget buildTestNavigationApp({
@@ -34,6 +37,9 @@ void main() {
       providers: [
         RepositoryProvider<WalletRepository>.value(value: walletRepository),
         RepositoryProvider<AuthRepository>.value(value: authRepository),
+        RepositoryProvider<WeatherRepository>(
+          create: (_) => OpenMeteoWeatherRepository(),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -44,6 +50,11 @@ void main() {
             lazy: false,
             create: (context) => MovementsBloc(repository: walletRepository)
               ..add(const MovementsStarted()),
+          ),
+          BlocProvider(
+            create: (context) => WeatherBloc(
+              repository: context.read<WeatherRepository>(),
+            ),
           ),
         ],
         child: MaterialApp.router(
