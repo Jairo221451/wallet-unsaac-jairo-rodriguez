@@ -180,6 +180,8 @@ un Bloc completo con eventos, para contrastar ambos enfoques.
 | `test/weather_bloc_test.dart` | Ciclo `WeatherBloc` (`WeatherInitial`, `WeatherLoading`, `WeatherLoaded`, `WeatherFailure` con caché desactualizada y reintento). |
 | `test/weather_card_test.dart` | Widget `WeatherCard` en estados inicial, carga exitosa, error con reintento y badge «Desactualizado». |
 | `test/exchange_repository_test.dart` | Reto 1: segunda fuente REST pública (Frankfurter API) para tipo de cambio USD/EUR. |
+| `test/dashboard_calculator_test.dart` | Motor puro `DashboardCalculator`: KPIs, categorías, cubetas mensuales, filtros, saldo acumulado (Reto 1), variación mensual con división por cero (Reto 2) y exportación CSV sin PII (Reto 3). |
+| `test/dashboard_page_test.dart` | Widget `DashboardPage`: tarjetas KPI, `PieChart`, `BarChart`, `LineChart`, filtro de egresos, estado vacío, recuperación ante error y copiado CSV. |
 
 ## Sesión 2 — Entregable D1: Primer flujo BLoC y pruebas unitarias
 
@@ -285,8 +287,8 @@ En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Clo
 | Verificación | Resultado | Detalle |
 |---|---|---|
 | `flutter analyze --no-fatal-infos` | **0 observaciones** | Linteo estricto cumplido |
-| `flutter test` | **109 / 109 aprobadas** | Cobertura integral de dominio, BLoC, UI, persistencia y APIs REST |
-| Entregables | **D1, D2, D3, Base D4 (S7)** | Calidad verificada en todas las ramas |
+| `flutter test` | **120 / 120 aprobadas** | Cobertura integral de dominio, BLoC, UI, Firestore, APIs REST y Panel de gráficas |
+| Entregables | **D1, D2, D3, D4 (Cierre S8)** | Calidad verificada en todas las ramas |
 
 ## Sesión 07 — Integración de APIs REST y Manejo de Errores (Base D4)
 
@@ -315,6 +317,24 @@ En esta sesión se integró un servicio externo HTTP con `http: ^1.6.0` totalmen
   flutter run --dart-define=WEATHER_BASE_URL=https://api.open-meteo.com --dart-define=WEATHER_API_KEY=TU_CLAVE
   ```
 - **Desacoplamiento verificado (servicio caído):** Al iniciar la app, `WeatherBloc` permanece en `WeatherInitial` (sin petición automática). Si la API REST falla, el panel principal y los movimientos de Firestore operan sin interrupciones.
+
+## Sesión 08 — Panel de Indicadores y Gráficas con `fl_chart` (Cierre D4)
+
+En esta sesión se cerró el **Entregable D4** incorporando una pestaña analítica dedicada (**Panel**, `/dashboard`) dentro del `StatefulShellRoute` junto a **Billetera** (`/home`) y **Perfil** (`/profile`).
+
+### Cálculo Puro en Dominio y Filtros (`DashboardCalculator`)
+- **Desacoplamiento del cálculo:** Toda agregación ocurre en `DashboardCalculator.build(...)` dentro de `lib/features/dashboard/domain/`, produciendo un objeto inmutable `DashboardData` (`Equatable`) sin dependencia de widgets ni Firebase.
+- **Filtros interactivos:**
+  - Por tipo (`DashboardTypeFilter`): *Todos*, *Ingresos*, *Egresos*.
+  - Por período (`DashboardPeriodFilter`): *Todo*, *7 días*, *30 días*, *Este mes*.
+- **Decisiones de visualización y rendimiento:**
+  - Cada gráfica (`PieChart`, `BarChart` y `LineChart`) se envuelve en `RepaintBoundary` para aislar su capa de repintado cuando el usuario desplaza el `ListView` o cambia controles externos.
+  - Se emplea una paleta contrastada de 8 tonos diferenciados junto a leyendas textuales explícitas (categoría, monto en soles y porcentaje) para accesibilidad.
+
+### Retos de Ampliación (Sesión 08)
+1. **Reto 1 (Curva de saldo acumulado):** `BalancePoint` y `LineChart` cronológico con área sombreada que refleja la evolución del patrimonio neto.
+2. **Reto 2 (Comparación mensual de gastos):** Tarjeta `_MonthVariationCard` que calcula la variación porcentual del gasto del mes actual frente al mes anterior, devolviendo `null` («Sin referencia previa») cuando el mes anterior suma `0` para evitar `NaN`/`Infinity`.
+3. **Reto 3 (Exportación CSV agregada sin PII):** `DashboardCalculator.toCsv(data)` copia al portapapeles únicamente `categoria,monto_soles,porcentaje`, excluyendo explícitamente `uid`, correos, títulos individuales e identificadores de documentos.
 
 ## Errores frecuentes
 
