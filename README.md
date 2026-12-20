@@ -176,6 +176,10 @@ un Bloc completo con eventos, para contrastar ambos enfoques.
 | `test/movement_firestore_mapper_test.dart` | Serialización/deserialización `Timestamp`, tipos seguros y campo `deletedAt`. |
 | `test/wallet_repository_stream_test.dart` | Emisiones reactivas de `watchSummary()`, rango mensual `watchMonth()` y `softDelete()`. |
 | `test/movements_crud_widget_test.dart` | `emit.forEach`, actualización optimista con rollback, búsqueda interactiva, estado vacío, `ListView.builder` con `ValueKey` y restauración (Deshacer). |
+| `test/weather_repository_test.dart` | Cliente HTTP Open-Meteo con `MockClient`, mapeo JSON, timeout, reintento acotado, códigos 401/403/404/5xx, cabecera `Bearer` y caché local. |
+| `test/weather_bloc_test.dart` | Ciclo `WeatherBloc` (`WeatherInitial`, `WeatherLoading`, `WeatherLoaded`, `WeatherFailure` con caché desactualizada y reintento). |
+| `test/weather_card_test.dart` | Widget `WeatherCard` en estados inicial, carga exitosa, error con reintento y badge «Desactualizado». |
+| `test/exchange_repository_test.dart` | Reto 1: segunda fuente REST pública (Frankfurter API) para tipo de cambio USD/EUR. |
 
 ## Sesión 2 — Entregable D1: Primer flujo BLoC y pruebas unitarias
 
@@ -281,8 +285,36 @@ En las sesiones 05 y 06 se implementó la persistencia en la nube mediante **Clo
 | Verificación | Resultado | Detalle |
 |---|---|---|
 | `flutter analyze --no-fatal-infos` | **0 observaciones** | Linteo estricto cumplido |
-| `flutter test` | **88 / 88 aprobadas** | Cobertura integral de dominio, BLoC, UI y persistencia |
-| Entregables | **D1 (8%), D2 (12%), D3 (Cierre)** | Calificación 20/20 |
+| `flutter test` | **109 / 109 aprobadas** | Cobertura integral de dominio, BLoC, UI, persistencia y APIs REST |
+| Entregables | **D1, D2, D3, Base D4 (S7)** | Calidad verificada en todas las ramas |
+
+## Sesión 07 — Integración de APIs REST y Manejo de Errores (Base D4)
+
+En esta sesión se integró un servicio externo HTTP con `http: ^1.6.0` totalmente desacoplado de Firebase/Firestore, siguiendo la arquitectura de capas del proyecto.
+
+### Servicios REST integrados
+- **Clima actual en Cusco (Open-Meteo, sin clave):** `https://api.open-meteo.com/v1/forecast?latitude=-13.5319&longitude=-71.9675&current=temperature_2m,wind_speed_10m,weather_code&timezone=auto`
+- **Reto 1 — Tipo de cambio público (Frankfurter API, sin clave):** `https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR`
+
+### Taxonomía de errores y política de reintento (`OpenMeteoWeatherRepository`)
+| Motivo (`WeatherFailureReason`) | Código / Origen | Reintento automático (1 vez) | Acción en UI |
+|---|---|---|---|
+| `noConnection` | `SocketException` / `ClientException` | Sí (transitorio) | Mensaje sin red + botón «Reintentar» |
+| `timeout` | `TimeoutException` (8 s) | Sí (transitorio) | Mensaje de tiempo agotado + «Reintentar» |
+| `serverError` | HTTP `5xx` | Sí (transitorio) | Mensaje fallo temporal + «Reintentar» |
+| `unauthorized` | HTTP `401` | **No** (1 solo intento) | Verifica API key por `--dart-define` |
+| `forbidden` | HTTP `403` | **No** (1 solo intento) | Acceso denegado |
+| `notFound` | HTTP `404` | **No** (1 solo intento) | Recurso no encontrado |
+| `invalidFormat` | `FormatException` / JSON inválido | **No** (1 solo intento) | Respuesta malformada |
+
+### Configuración por entorno (`--dart-define`) y Retos
+- **Reto 1:** Segunda fuente REST (`FrankfurterExchangeRepository` + `FrankfurterMapper`) verificada con `MockClient`.
+- **Reto 2 (Caché local con etiqueta «Desactualizado»):** El último clima válido se guarda en memoria y `SharedPreferences`. Si falla un refresco posterior, `WeatherCard` muestra el dato en caché con el distintivo «Desactualizado» junto al mensaje de error y el botón «Reintentar».
+- **Reto 3 (Cabecera `Authorization: Bearer` sin secretos en el repositorio):** La URL base y una clave opcional se inyectan en tiempo de compilación:
+  ```bash
+  flutter run --dart-define=WEATHER_BASE_URL=https://api.open-meteo.com --dart-define=WEATHER_API_KEY=TU_CLAVE
+  ```
+- **Desacoplamiento verificado (servicio caído):** Al iniciar la app, `WeatherBloc` permanece en `WeatherInitial` (sin petición automática). Si la API REST falla, el panel principal y los movimientos de Firestore operan sin interrupciones.
 
 ## Errores frecuentes
 
